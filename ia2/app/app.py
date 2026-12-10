@@ -61,6 +61,18 @@ st.set_page_config(page_title="PatagonIA · riesgo de incendio",
                    page_icon="🔥", layout="wide",
                    initial_sidebar_state="collapsed")
 
+# El repo de PatagonIA tiene en la raíz el tema oscuro de la app de IA 1, y
+# Streamlit Cloud lee la configuración desde ahí. Esta app fuerza su propio
+# tema claro (el mismo de ia2/.streamlit/config.toml) y recarga una sola vez.
+_TEMA = {"theme.base": "light", "theme.primaryColor": "#C2410C",
+         "theme.backgroundColor": "#F7F4EE",
+         "theme.secondaryBackgroundColor": "#EFE8DC",
+         "theme.textColor": "#1B1A17", "theme.font": "sans serif"}
+if any(st.get_option(k) != v for k, v in _TEMA.items()):
+    for k, v in _TEMA.items():
+        st._config.set_option(k, v)
+    st.rerun()
+
 # ------------------------------------------------------------------ estilos
 st.markdown("""
 <style>

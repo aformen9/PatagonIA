@@ -87,7 +87,7 @@ IA 2 pasa de describir **dónde** hay actividad a pronosticar **dónde y cuándo
 
 Redes: ensamble de 3 semillas (42, 7, 2026). Con el umbral elegido en validación (recall 0,70), la CNN anticipa 7 de cada 10 zonas con fuego del test. En **validación espacial** (5 bloques de 2° × 2° que no se ven al entrenar) le gana a la climatología en los 5 y al XGBoost en 4. Agregar clima (NASA POWER) o memoria temporal (LSTM) **no mejoró**: la señal está en el patrón espacial del fuego reciente y en la estacionalidad.
 
-**En producción:** la CNN genera el mapa de riesgo del mes (se recalcula solo el día 3 de cada mes con GitHub Actions) y un bot de Telegram cruza cada hora los focos nuevos de FIRMS con ese mapa: 🔴 alarma si el foco cae en zona de riesgo alto, 🟠 aviso si no. La app, el bot y la actualización corren desde el espejo [choco721/PatagonIA-IA2](https://github.com/choco721/PatagonIA-IA2), porque GitHub solo ejecuta los workflows de la raíz de un repo.
+**En producción:** la CNN genera el mapa de riesgo del mes (se recalcula solo el día 3 de cada mes con GitHub Actions) y un bot de Telegram cruza cada hora los focos nuevos de FIRMS con ese mapa: 🔴 alarma si el foco cae en zona de riesgo alto, 🟠 aviso si no. La app, el bot y la actualización corren desde este repo: los workflows están en `.github/workflows/ia2-*.yml` y trabajan sobre la carpeta `ia2/`.
 
 ---
 

@@ -10,11 +10,12 @@ menos un foco ahí el mes siguiente?
 
 > **Dónde vive cada cosa.** Este trabajo forma parte del repo de PatagonIA
 > junto con Minería (`knime/`) e IA 1 (`ia/`). La app pública
-> ([patagonia-ia.streamlit.app](https://patagonia-ia.streamlit.app)), el bot
-> de Telegram y la actualización mensual del riesgo corren desde el espejo
-> [choco721/PatagonIA-IA2](https://github.com/choco721/PatagonIA-IA2), porque
-> GitHub solo ejecuta los workflows que están en la raíz de un repo. Los de
-> `ia2/.github/workflows/` quedan como referencia y acá no se ejecutan.
+> ([patagonia-ia.streamlit.app](https://patagonia-ia.streamlit.app), archivo
+> principal `ia2/app/app.py`), el bot de Telegram y la actualización mensual
+> del riesgo corren desde este repo, con los workflows
+> `.github/workflows/ia2-alertas.yml` e `ia2-riesgo-mensual.yml` de la raíz.
+> Los de `ia2/.github/workflows/` son la versión para un repo propio y acá no
+> se ejecutan.
 
 ## Cómo correrlo
 
