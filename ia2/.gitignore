@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+.env
+*.pyc
+salida/clima_mensual.npz
+archivo_hasta_2023/
+
+# El .gitignore de la raíz ignora *.h5: los pesos del modelo de la app sí van
+!*.h5

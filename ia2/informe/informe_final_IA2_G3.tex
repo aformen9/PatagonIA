@@ -1,0 +1,504 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Paquetes ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17, /pgf/number format/use comma}
+\usetikzlibrary{positioning}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{acento}{HTML}{B4472B}
+\definecolor{gris}{HTML}{C9C3B8}
+\definecolor{grisoscuro}{HTML}{5A5A5A}
+\definecolor{azul}{HTML}{2B6CB4}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.2em, topsep=0.3em}
+\captionsetup{font=small, labelfont=bf}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small PatagonIA · IA y Aprendizaje Automático II}
+\fancyhead[R]{\small Grupo 3}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Figuras: si todavía no se subió la carpeta figuras/, se muestra un recuadro.
+\newcommand{\figura}[2]{%
+  \IfFileExists{figuras/#1}{\includegraphics[width=#2]{figuras/#1}}%
+  {\fbox{\parbox[c][3cm][c]{#2}{\centering\small Subir figuras/#1}}}}
+
+\begin{document}
+
+% ======================================================
+% CARÁTULA
+% ======================================================
+\begin{titlepage}
+    \centering
+    \IfFileExists{logo_uca.png}{%
+        \includegraphics[width=0.38\textwidth]{logo_uca.png}\par
+    }{%
+        \fbox{\parbox[c][3cm][c]{0.38\textwidth}{\centering\small Logo UCA\\(subir logo\_uca.png)}}\par
+    }
+    \vspace{1.2cm}
+    {\large Pontificia Universidad Católica Argentina\par}
+    {\large Sede Rosario\par}
+    \vspace{0.4cm}
+    {\large Licenciatura en Ciencia de Datos\par}
+    \vspace{1.6cm}
+
+    {\Large \textbf{Inteligencia Artificial y Aprendizaje Automático II}\par}
+    \vspace{0.8cm}
+    {\color{acento}\rule{0.6\textwidth}{1pt}\par}
+    \vspace{0.6cm}
+    {\LARGE \textbf{Trabajo final}\par}
+    \vspace{0.3cm}
+    {\Large PatagonIA: pronóstico mensual de focos de incendio\\en la Patagonia argentina con redes convolucionales y recurrentes\par}
+    \vspace{0.6cm}
+    {\color{acento}\rule{0.6\textwidth}{1pt}\par}
+
+    \vfill
+
+    \begin{tabular}{rl}
+        \textbf{Grupo 3:} & Juan Cruz Chocobares \\
+                          & Agustín Formenti \\
+                          & Victoria Ortiz \\[0.6em]
+        \textbf{Profesores:} & Javier Fornari \\
+                             & Antonio Ángel Rial \\
+    \end{tabular}
+
+    \vspace{1.5cm}
+    {\large Rosario, diciembre de 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ======================================================
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+% ======================================================
+
+Construimos un modelo que, a partir de los últimos seis meses de focos de calor detectados por satélite alrededor de una zona, estima la probabilidad de que haya al menos un foco en esa zona el mes siguiente. Trabajamos sobre una grilla de $0{,}1^\circ$ (unos 11~km) que cubre la Patagonia argentina, con los focos VIIRS de NASA FIRMS de enero de 2012 a noviembre de 2026 y clima mensual de NASA POWER. Es la continuación de PatagonIA, el proyecto de IA~1, que clasificaba el riesgo de cada zona con su historia resumida: acá el problema pasa a ser temporal y espacial a la vez.
+
+La arquitectura propuesta aplica la misma red convolucional a cada uno de los seis meses (\texttt{TimeDistributed}) y una LSTM recorre la secuencia; la comparamos con la misma CNN sin recurrencia y con una LSTM sin convolución. La evaluamos con una partición temporal (entrenamiento 2012--2021, validación 2022--2023, test enero de 2024 a noviembre de 2026) y con bloques espaciales que el modelo nunca vio, contra la persistencia, la climatología de cada celda y un XGBoost con las mismas variables.
+
+\textbf{Resultados principales.} (1) En casi tres años de test, la mejor red es la CNN que mira solo el último mes: PR-AUC de 0,150 $\pm$ 0,009 (media de 3 semillas) y 0,154 promediando las 3, contra 0,135 $\pm$ 0,015 de la CNN + LSTM, 0,149 del XGBoost, 0,098 de la climatología y 0,0053 del azar: la red empata con el XGBoost dentro del ruido entre semillas, y la recurrencia no aporta. (2) Agregar clima no mejora el pronóstico de años nuevos en ninguna familia de modelos, ni crudo ni como anomalía: con pocos años el clima termina identificando cada período en vez de explicar el fuego. (3) El 38\,\% de los focos de test está en el noreste agrícola, que ocupa el 7,5\,\% de las celdas; la CNN es la mejor también en la cordillera y en el resto de la Patagonia. (4) Con el umbral elegido en validación detecta 7 de cada 10 focos del mes siguiente marcando alrededor del 9\,\% de las celdas. (5) La CNN, elegida por validación, quedó publicada en una aplicación con el pronóstico de diciembre de 2026 y alertas por Telegram a partir de los focos en casi tiempo real de FIRMS.
+
+% ======================================================
+\section{Introducción y objetivo}
+% ======================================================
+
+Los incendios forestales de la Patagonia andina (Epuyén, Cholila, El Bolsón) son cada vez más frecuentes y extensos. En IA~1 construimos PatagonIA: un dataset de 1.981 hexágonos H3 con su régimen de fuego 2012--2023 resumido en promedios y un clasificador de riesgo alto o bajo por zona. Dos hallazgos de ingeniería de datos marcaron ese trabajo: el 56,7\,\% de las detecciones eran antorchas de gas de Vaca Muerta (\textit{flaring}) y la primera descarga omitía el 28\,\% de las zonas, justamente el corredor andino húmedo.
+
+Ese planteo no admite una red recurrente (no hay secuencia) ni una convolucional (no hay imagen). El trabajo final pedía aplicar ambas a un mismo objetivo con datos reales y públicos, así que reformulamos la pregunta:
+
+\begin{center}
+\textit{A partir de los últimos meses de focos (y clima) en una zona y sus alrededores,\\ ¿qué probabilidad hay de que haya al menos un foco ahí el mes siguiente?}
+\end{center}
+
+La CNN mira la vecindad de la celda en cada mes (dónde están los focos, cómo se distribuyen) y la LSTM mira cómo evoluciona esa vecindad mes a mes: es el esquema de la Unidad~4 para series temporales de imágenes satelitales.
+
+\textbf{Preguntas concretas.}
+\begin{enumerate}
+    \item ¿La red le gana a referencias simples (persistencia, climatología) y a un modelo clásico (XGBoost)?
+    \item ¿Qué aporta cada parte: la convolución (la forma espacial) y la recurrencia (la historia)?
+    \item ¿Agregar clima mejora el pronóstico de un año nuevo?
+    \item ¿Generaliza a zonas que no vio?
+\end{enumerate}
+
+% ======================================================
+\section{Datos}
+% ======================================================
+
+\subsection{Focos: NASA FIRMS}
+
+Usamos el archivo histórico de VIIRS S-NPP (375~m) de NASA FIRMS para 2012--2023, la misma descarga completa (ID 775078) que corrigió la omisión de IA~1, y la API de FIRMS para enero de 2024 a noviembre de 2026: la versión estándar hasta agosto de 2026 y la de tiempo casi real después. El satélite S-NPP dejó de publicar datos el 2 de noviembre de 2026, así que noviembre se tomó de VIIRS en NOAA-20, el mismo instrumento en otro satélite; además faltan del 28 al 31 de agosto de 2026, en el empalme entre ambas versiones. En el recuadro de la Patagonia (latitud $-56^\circ$ a $-38^\circ$, longitud $-76^\circ$ a $-62^\circ$) hay 325.058 detecciones.
+
+\begin{itemize}
+    \item \textbf{Tipo de detección.} FIRMS clasifica cada foco: 0 = presunto incendio de vegetación, 1 = volcán activo, 2 = otra fuente fija en tierra, 3 = costa afuera. Nos quedamos con los de tipo 0 (296.122). Se descartan 4.151 de volcanes, que en la cordillera se confundirían con incendios, 20.498 de fuentes fijas y 1.953 costa afuera.
+    \item \textbf{Fuentes fijas en tiempo real.} Los datos de tiempo casi real (2.334 detecciones) no traen el tipo. Para que el modelo vea lo mismo al entrenar y en producción, armamos con el histórico una máscara de las celdas con al menos 3 detecciones de volcán o fuente fija y las excluimos siempre (9 celdas en la Argentina).
+    \item \textbf{Flaring.} Se excluye el mismo cuadrante de Vaca Muerta que en IA~1 (latitud $>-39{,}5^\circ$ y longitud $>-70^\circ$).
+    \item \textbf{Grilla.} Se cuenta cuántos focos cayeron en cada celda de $0{,}1^\circ$ en cada mes: una pila de 179 mapas de $180\times140$ celdas. Pasamos de H3 a una grilla cuadrada porque las convoluciones necesitan filas y columnas regulares.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \figura{paso1_figuras.png}{\textwidth}
+    \caption{Focos por mes (izquierda) y acumulados 2012--2026 por celda (derecha, escala logarítmica). La estacionalidad es muy marcada, con pico en febrero y marzo.}
+\end{figure}
+
+\subsection{Celdas a predecir}
+
+Solo se predicen las celdas cuyo centro cae en la Argentina continental (límites de Natural Earth), fuera del cuadrante de flaring y de las fuentes fijas: \textbf{8.057 celdas}. El mar nunca se quema e inflaría el desbalance. Las celdas de Chile se conservan como contexto de entrada, porque sus focos rodean a las celdas de borde, pero nunca se predicen.
+
+\subsection{Clima y relieve}
+
+La primera opción era TerraClimate (4~km), pero su servidor THREDDS devolvía archivos vacíos. Usamos NASA POWER, que sirve el reanálisis MERRA-2 mensual por región sin cuenta, a $0{,}5^\circ \times 0{,}625^\circ$. Bajamos seis variables: temperatura máxima, precipitación, humedad relativa, viento y humedad del suelo superficial y de la zona de raíces. Como POWER es más grueso que nuestra grilla, interpolamos de forma bilineal a cada celda: repetir el valor del punto más cercano dejaría escalones de $5\times6$ celdas que la CNN vería como bordes falsos. La elevación sale de ETOPO1 (OpenTopoData).
+
+\begin{figure}[H]
+    \centering
+    \figura{clima_mapas.png}{\textwidth}
+    \caption{Promedio 2012--2026 de cada variable de clima interpolada y elevación. Se ve el gradiente oeste--este: cordillera húmeda y fría, estepa seca y ventosa.}
+\end{figure}
+
+\subsection{Dataset final}
+
+\begin{table}[H]
+    \centering
+    \caption{Muestras por partición. Cada muestra es una celda argentina en un mes; la etiqueta es si hubo al menos un foco el mes siguiente.}
+    \begin{tabular}{lrrr}
+        \toprule
+        Partición & Meses a predecir & Muestras & Positivos \\
+        \midrule
+        Entrenamiento & 2012-07 a 2021-12 & 918.498 & 0,78\,\% \\
+        Validación & 2022-01 a 2023-12 & 193.368 & 0,59\,\% \\
+        Test & 2024-01 a 2026-11 & 281.995 & 0,53\,\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Solo 2.218 de las 8.057 celdas tuvieron algún foco en los casi quince años. La persistencia es fuerte: si una celda tuvo foco este mes, la probabilidad de foco el mes siguiente es 19,7\,\%; si no tuvo, 2,1\,\% (entre las celdas que alguna vez tuvieron fuego).
+
+% ======================================================
+\section{Planteo del problema}
+% ======================================================
+
+\subsection{Muestras}
+
+Para una celda $(i,j)$ y un mes $t$, la entrada es un tensor
+\[
+\mathbf{X}_{t,i,j} \in \mathbb{R}^{6 \times 15 \times 15 \times C},
+\]
+los últimos 6 meses ($t-5, \dots, t$) de un recuadro de $15\times15$ celdas (unos 165~km de lado) centrado en la celda, y la etiqueta es $y = \mathbb{1}[\text{focos}_{t+1,i,j} > 0]$. Los canales son:
+
+\begin{itemize}
+    \item $\log(1+\text{focos})$ del mes, estandarizado (el máximo de una celda-mes es 682 focos);
+    \item tierra (1) o mar (0), para que la red no confunda mar con "zona sin fuego";
+    \item la \textbf{climatología} de la celda para el mes a predecir: la frecuencia histórica de foco en ese mes del año, calculada solo con los años de entrenamiento. Les da a las redes la misma "historia del lugar" que tienen las referencias;
+    \item en las variantes con clima, las seis variables de POWER y la elevación.
+\end{itemize}
+
+El mes a predecir entra aparte, como $(\sin, \cos)$ de su ángulo en el año, para que diciembre y enero queden cerca.
+
+Los recortes se arman al vuelo con indexación vectorizada sobre el cubo $(179, 180, 140, C)$ en memoria: los 1,4 millones de parches no entrarían.
+
+\subsection{Partición sin fuga}
+
+Como en el TP de actores, donde partir por video en lugar de al azar cambió la métrica de 0,87 a 0,54, la partición es la decisión central. Partimos \textbf{por tiempo}: se entrena con los meses a predecir de 2012--2021, se elige el umbral y se frena el entrenamiento con 2022--2023 y se mide una sola vez en enero de 2024 a noviembre de 2026, casi tres años que el modelo nunca vio. Mezclar meses al azar pondría el mismo incendio en entrenamiento y en test. Además, todo lo que se calcula a partir de los datos (media y desvío para estandarizar y climatología) usa solo años de entrenamiento, y un test automático verifica que modificar los focos de test no cambia la climatología.
+
+\subsection{Métricas}
+
+Con el 0,53\,\% de positivos, la accuracy no sirve (predecir siempre "no" da 99,5\,\%) y la ROC-AUC se ve optimista porque premia ordenar bien los miles de negativos fáciles. Usamos:
+
+\begin{itemize}
+    \item \textbf{PR-AUC} (\textit{average precision}), la principal: resume la curva precisión--recall y su valor de azar es la tasa de positivos (0,0053), no 0,5.
+    \item \textbf{Precisión y recall} con un umbral elegido en validación para detectar el 70\,\% de los focos, con el mismo criterio de dominio de IA~1: un incendio no anticipado cuesta más que una falsa alarma.
+    \item \textbf{Brier} (error cuadrático de la probabilidad), para la calibración: la app muestra probabilidades y tienen que significar lo que dicen.
+\end{itemize}
+
+% ======================================================
+\section{Modelos}
+% ======================================================
+
+\subsection{Referencias}
+
+\begin{itemize}
+    \item \textbf{Persistencia:} "el mes que viene se quema lo que se quemó este mes" (puntaje: focos del mes actual).
+    \item \textbf{Climatología:} la frecuencia histórica de foco de la celda en ese mes del año. Es lo que diría alguien que conoce la historia del lugar, el equivalente del "promedio del departamento" del trabajo de cultivos.
+    \item \textbf{XGBoost:} el modelo de IA~1 adaptado. Variables por mes de la historia: focos de la celda, de su vecindad $3\times3$ y de la de $15\times15$ (la misma ventana que ve la CNN), más el mes, la climatología y, en las variantes con clima, el clima de la celda. Pesos de clase para el desbalance y frenado por PR-AUC de validación.
+\end{itemize}
+
+\subsection{Redes}
+
+Las tres variantes terminan igual: una densa de 32 neuronas con ReLU y regularización L2, que recibe también el mes, y una salida sigmoide. Cada variante cambia una sola cosa.
+
+\begin{itemize}
+    \item \textbf{CNN + LSTM (propuesta).} Una CNN chica (dos convoluciones $3\times3$ de 16 filtros, \textit{max pooling}, una de 32, \textit{max pooling}, una de 64 y \textit{global average pooling}) resume cada mes en un vector, al que se le agrega el valor de la celda central. La misma CNN se aplica a los 6 meses con \texttt{TimeDistributed} (pesos compartidos) y una LSTM de 32 unidades recorre la secuencia. 39.857 parámetros.
+    \item \textbf{CNN.} La misma CNN sobre el último mes solamente. ¿Aporta la historia? 28.177 parámetros.
+    \item \textbf{LSTM.} Sin convolución: cada mes se resume en el valor de la celda y el promedio del recuadro de cada canal. ¿Aporta la forma espacial? 6.145 parámetros.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.4cm and 0.6cm,
+    caja/.style={draw, rounded corners, align=center, fill=gray!8, minimum height=1cm},
+    flecha/.style={-latex, thick}]
+    \node[caja] (x) {Parches\\$6\times15\times15\times3$};
+    \node[caja, right=of x] (cnn) {CNN por mes\\(\texttt{TimeDistributed})\\$\rightarrow 6\times(64+3)$};
+    \node[caja, right=of cnn] (lstm) {LSTM 32};
+    \node[caja, right=of lstm] (d) {Densa 32\\+ mes (sen, cos)};
+    \node[caja, right=of d, fill=acento!15] (y) {$P(\text{foco en } t+1)$};
+    \draw[flecha] (x) -- (cnn); \draw[flecha] (cnn) -- (lstm);
+    \draw[flecha] (lstm) -- (d); \draw[flecha] (d) -- (y);
+\end{tikzpicture}
+\caption{Arquitectura principal.}
+\end{figure}
+
+Las redes son chicas a propósito: hay unos 7.200 positivos de entrenamiento, y en el TP de actores la CNN propia de 1,2 millones de parámetros entrenada desde cero no llegó a aprender emoción.
+
+\subsection{Entrenamiento}
+
+\begin{table}[H]
+    \centering
+    \caption{Configuración, igual para todas las variantes.}
+    \begin{tabularx}{\textwidth}{lX}
+        \toprule
+        Pérdida & Entropía cruzada binaria \\
+        Desbalance & En cada época, todos los positivos y un 8\,\% de los negativos sorteado de nuevo (la red ve casi todos los negativos a lo largo del entrenamiento) \\
+        Corrección & La probabilidad se lleva al desbalance real: si se conserva una fracción $q$ de negativos, $p_{\text{real}} = \dfrac{q\,p}{q\,p + 1 - p}$ \\
+        Optimizador & Adam, tasa $10^{-3}$, reducida a la mitad si la validación no mejora en 3 épocas \\
+        Regularización & Dropout 0,3 antes y después de la LSTM; L2 de $10^{-4}$ en la densa \\
+        Frenado & \textit{Early stopping} por PR-AUC de validación (paciencia 6, se restauran los mejores pesos) \\
+        Lote y épocas & 256 muestras; hasta 40 épocas \\
+        Semillas & 42, 7 y 2026 para cada configuración \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+La corrección viene de que, al descartar negativos, las chances que aprende la red quedan multiplicadas por $1/q$. Deshacerla es lo que permite que el Brier de las redes sea mejor que el de la climatología.
+
+% ======================================================
+\section{Resultados}
+% ======================================================
+
+\subsection{Partición temporal (test 2024--2026)}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Test enero de 2024 a noviembre de 2026. Redes: PR-AUC media $\pm$ desvío entre 3 semillas y la del ensamble (promedio de las 3 probabilidades). Precisión y recall con el umbral elegido en validación para recall 0,70. Persistencia y climatología tienen muchos empates en 0, por eso su umbral termina marcando todo.}
+    \begin{tabular}{lcccccc}
+        \toprule
+        Modelo & PR-AUC (3 semillas) & PR-AUC & ROC-AUC & Brier & Precisión & Recall \\
+        \midrule
+        Persistencia & --- & 0,060 & 0,595 & 0,0075 & 0,005 & 1,00 \\
+        Climatología & --- & 0,098 & 0,753 & 0,0054 & 0,005 & 1,00 \\
+        \midrule
+        XGBoost sin clima & --- & 0,149 & 0,882 & 0,0427 & 0,047 & 0,69 \\
+        XGBoost clima crudo & --- & 0,147 & 0,882 & 0,0415 & 0,045 & 0,69 \\
+        XGBoost clima anomalía & --- & 0,125 & 0,868 & 0,0741 & 0,042 & 0,67 \\
+        \midrule
+        LSTM sin clima & 0,135 $\pm$ 0,005 & 0,140 & 0,854 & 0,0054 & 0,034 & 0,68 \\
+        LSTM clima anomalía & 0,119 $\pm$ 0,013 & 0,132 & 0,825 & 0,0051 & 0,026 & 0,71 \\
+        \textbf{CNN sin clima} & \textbf{0,150 $\pm$ 0,009} & \textbf{0,154} & \textbf{0,894} & \textbf{0,0049} & \textbf{0,042} & \textbf{0,70} \\
+        CNN clima anomalía & 0,140 $\pm$ 0,013 & 0,144 & 0,891 & 0,0051 & 0,045 & 0,68 \\
+        CNN + LSTM clima crudo & 0,141 $\pm$ 0,005 & 0,146 & 0,858 & 0,0053 & 0,041 & 0,67 \\
+        CNN + LSTM clima anomalía & 0,128 $\pm$ 0,009 & 0,141 & 0,866 & 0,0050 & 0,044 & 0,67 \\
+        CNN + LSTM sin clima & 0,135 $\pm$ 0,015 & 0,145 & 0,891 & 0,0050 & 0,044 & 0,68 \\
+        \midrule
+        Azar & --- & 0,0053 & 0,5 & --- & --- & --- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[ybar, width=13cm, height=6.5cm, ymin=0, ymax=0.2,
+            symbolic x coords={Climatología,XGBoost,LSTM,CNN,CNN+LSTM}, xtick=data, bar width=14pt,
+            enlarge x limits=0.15, nodes near coords,
+            every node near coord/.append style={font=\scriptsize, /pgf/number format/fixed, /pgf/number format/precision=3, /pgf/number format/zerofill},
+            ylabel={PR-AUC en test}, axis lines*=left,
+            yticklabel style={/pgf/number format/fixed},
+            legend style={at={(0.5,-0.15)}, anchor=north, draw=none, font=\small, legend columns=2}, legend cell align=left]
+            \addplot[fill=grisoscuro, draw=none] coordinates {(Climatología,0.098) (XGBoost,0.149) (LSTM,0.140) (CNN,0.154) (CNN+LSTM,0.145)};
+            \addplot[fill=acento!60, draw=none] coordinates {(XGBoost,0.147) (LSTM,0.132) (CNN,0.144) (CNN+LSTM,0.146)};
+            \addlegendentry{Sin clima}
+            \addlegendentry{Con clima (el mejor de crudo o anomalía)}
+        \end{axis}
+    \end{tikzpicture}
+    \caption{PR-AUC de test (ensamble de 3 semillas para las redes). El azar vale 0,0053. Con clima, todos los modelos empeoran.}
+\end{figure}
+
+
+\begin{itemize}
+    \item \textbf{Las redes le ganan a las referencias simples por mucho y empatan con el XGBoost.} La mejor red es la CNN sin recurrencia: 0,150 $\pm$ 0,009 entre semillas y 0,154 como ensamble, contra 0,149 del XGBoost, 0,098 de la climatología y 0,060 de la persistencia; es unas 29 veces el azar. La diferencia con el XGBoost es menor que el desvío entre semillas: la leemos como un empate.
+    \item \textbf{La recurrencia no aporta.} La CNN + LSTM obtiene 0,135 $\pm$ 0,015 (0,145 como ensamble), por debajo de la CNN que ve solo el último mes, y con más variación entre semillas. La LSTM sin convolución queda más abajo (0,135 $\pm$ 0,005): mirar la vecindad de la celda (la convolución) aporta más que mirar la secuencia de meses (la recurrencia). Es la misma conclusión del grupo de cultivos con Sentinel-2.
+    \item \textbf{Calibración.} Las redes tienen el mejor Brier (0,0049), mejor que la climatología (0,0054): la corrección por submuestreo funciona. El XGBoost, entrenado con pesos de clase, da probabilidades infladas (Brier 0,0427): ordena bien, pero su "probabilidad" no se puede leer como tal.
+    \item \textbf{Uso práctico.} Con el umbral de validación, la CNN detecta el 70\,\% de los focos del mes siguiente marcando el 8,8\,\% de las celdas-mes; 1 de cada 24 celdas marcadas tiene foco.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \figura{curvas_pr.png}{0.65\textwidth}
+    \caption{Curvas precisión--recall en test.}
+\end{figure}
+
+\subsection{¿Ayuda el clima?}
+
+Agregar clima empeora o deja igual a todos los modelos en años nuevos, incluso con diez años de entrenamiento. El XGBoost pasa de 0,149 a 0,147 con el clima crudo y a 0,125 con anomalías; la CNN, de 0,150 a 0,140; la CNN + LSTM, de 0,135 a 0,141 con clima crudo y 0,128 con anomalías (medias de 3 semillas).
+
+Probamos el clima como \textbf{anomalía} (el valor del mes menos el promedio de esa celda en ese mes del año) por si el problema era una "huella" fija de cada lugar: el oeste siempre es más húmedo y la red podría usar el clima para reconocer la zona. No alcanzó. La explicación más consistente es la misma del trabajo de cultivos: con pocos años, el patrón de clima de cada mes identifica ese período y la red aprende "en este mes hubo muchos focos" en lugar de una relación entre sequía y fuego que sirva para un año nuevo. Se ve en el entrenamiento: la PR-AUC de entrenamiento sube rápido mientras la de validación baja. El resultado no dice que el clima no influya en el fuego; dice que con quince años y un clima de $0{,}5^\circ$ el modelo no aprende esa relación de forma que generalice.
+
+\subsection{¿Dónde acierta? Análisis por región}
+
+\begin{table}[H]
+    \centering
+    \caption{PR-AUC de test por región (ensamble de 3 semillas para las redes). Noreste: al norte de $-41{,}5^\circ$ y al este de $-66^\circ$ (valle del río Negro y sur bonaerense).}
+    \begin{tabular}{lccc}
+        \toprule
+        Modelo & Noreste agrícola & Cordillera ($<-70{,}5^\circ$) & Resto (sin noreste) \\
+        \midrule
+        Climatología & 0,176 & 0,074 & 0,057 \\
+        XGBoost sin clima & 0,239 & 0,115 & 0,093 \\
+        CNN + LSTM sin clima & 0,239 & 0,100 & 0,084 \\
+        CNN sin clima & 0,247 & 0,131 & 0,098 \\
+        Tasa de positivos & 0,0268 & 0,0053 & 0,0035 \\
+        % de los focos de test & 38\,\% & 27\,\% & 62\,\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+El noreste tiene el 7,5\,\% de las celdas pero el 38\,\% de los focos de test; buena parte son probablemente quemas agrícolas, regulares y fáciles de anticipar. Si el modelo solo aprendiera esa zona, el promedio engañaría. Separando, la CNN es la mejor en las tres regiones, también en la cordillera boscosa y en el resto, donde están los incendios forestales que motivan el trabajo; la CNN + LSTM queda por debajo del XGBoost fuera del noreste. Igual, los valores fuera del noreste son bajos en términos absolutos: el fuego en la cordillera es raro y poco predecible mes a mes.
+
+\begin{figure}[H]
+    \centering
+    \figura{mapa_mes_test.png}{\textwidth}
+    \caption{Riesgo predicho por la CNN y focos reales en el mes de test con más actividad.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figura{pr_auc_por_mes.png}{0.8\textwidth}
+    \caption{PR-AUC de test según el mes a predecir.}
+\end{figure}
+
+\subsection{Zonas que el modelo no vio}
+
+Para medir si el modelo funciona en lugares que no vio, dividimos la Patagonia en bloques de $2^\circ\times2^\circ$ repartidos en 5 grupos con la misma cantidad de celdas. En cada partición se entrena con 2012--2021 de cuatro grupos y se mide en 2024--2026 del quinto: el modelo no vio ni esos años ni esos lugares (una semilla por partición).
+
+\begin{table}[H]
+    \centering
+    \caption{PR-AUC por partición espacial (test 2024--2026 en bloques no vistos).}
+    \begin{tabular}{cccccc}
+        \toprule
+        Partición & Positivos & Climatología & XGBoost & CNN & CNN + LSTM \\
+        \midrule
+        1 & 233 & 0,071 & 0,153 & 0,127 & 0,150 \\
+        2 & 358 & 0,166 & 0,187 & 0,216 & 0,214 \\
+        3 & 366 & 0,127 & 0,153 & 0,188 & 0,151 \\
+        4 & 170 & 0,020 & 0,032 & 0,038 & 0,041 \\
+        5 & 359 & 0,076 & 0,128 & 0,181 & 0,139 \\
+        \midrule Media & --- & 0,092 $\pm$ 0,050 & 0,130 $\pm$ 0,053 & 0,150 $\pm$ 0,063 & 0,139 $\pm$ 0,056 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+La CNN le gana a la climatología en 5 de 5 particiones y al XGBoost en 4 de 5; la CNN + LSTM le gana al XGBoost en 3 de 5. La variación entre particiones es grande porque depende de cuánto noreste agrícola cae en cada grupo.
+
+\subsection{Calibración}
+
+\begin{figure}[H]
+    \centering
+    \figura{calibracion.png}{0.55\textwidth}
+    \caption{Probabilidad predicha contra frecuencia observada (mitad de las celdas con más riesgo).}
+\end{figure}
+
+Entre las celdas de mayor riesgo, las probabilidades de las redes siguen de cerca la frecuencia observada; las del XGBoost quedan muy por encima de la diagonal. Por eso la aplicación muestra las probabilidades de la red: un 20\,\% significa aproximadamente que 1 de cada 5 celdas así tuvo foco.
+
+% ======================================================
+\section{Puesta en producción}
+% ======================================================
+
+\subsection{Del notebook al servicio}
+
+\begin{itemize}
+    \item \textbf{Código.} Scripts numerados (\texttt{01} a \texttt{06}) con funciones compartidas en \texttt{patagonia.py}, y un notebook de Colab que los corre en orden y explica cada paso.
+    \item \textbf{Exportación.} \texttt{06\_exportar\_app.py} verifica que el modelo guardado reproduce las predicciones de test (diferencia máxima nula), lo convierte a TensorFlow Lite (117~KB, diferencia con Keras $4{,}5\times10^{-8}$) y genera el mapa de riesgo del mes siguiente al último dato. Se exporta la CNN sin clima, la arquitectura con mejor PR-AUC media en validación, con la semilla de mejor validación (nunca se eligió mirando test). Para las variantes con LSTM, \texttt{06\_exportar\_app.py} la exporta "desenrollada" (los 6 pasos explícitos, con los mismos pesos), porque así no depende de operaciones especiales de TensorFlow.
+    \item \textbf{Tests} (\texttt{pytest}): particiones sin meses compartidos, entrada que no ve el mes a predecir, etiquetas solo en Argentina sin flaring, climatología independiente del test, bloques espaciales equilibrados, métricas de azar y clasificación de alertas.
+\end{itemize}
+
+\subsection{Pronóstico vigente: diciembre de 2026}
+
+Con los focos hasta noviembre de 2026, la CNN marca 733 celdas de riesgo alto para diciembre de 2026 (probabilidad de foco mayor a 1,5\,\%, el umbral de validación). Se concentran en el noreste agrícola, el corredor andino de Chubut y Río Negro y focos aislados de la estepa santacruceña. Es el mapa que muestra la aplicación y contra el que se clasifican las alertas.
+
+\begin{figure}[H]
+    \centering
+    \figura{pronostico_vigente.png}{\textwidth}
+    \caption{Izquierda: probabilidad de al menos un foco en diciembre de 2026 según la CNN, con el contorno de las celdas sobre el umbral de riesgo alto. Derecha: focos observados en noviembre de 2026.}
+\end{figure}
+
+\subsection{Aplicación y alertas}
+
+\begin{itemize}
+    \item \textbf{Mapa de riesgo} (Streamlit): probabilidad de foco por celda para el mes pronosticado, celdas sobre el umbral y focos de las últimas 24~h.
+    \item \textbf{Alertas} (\texttt{app/alertas.py}, cada hora con GitHub Actions): pide a FIRMS los focos VIIRS de NOAA-20 de las últimas 24~h (S-NPP dejó de publicar en noviembre de 2026), descarta flaring y focos fuera de la Argentina y clasifica cada foco nuevo: \textbf{alarma} si cae en una celda que el modelo marcó como de riesgo alto, \textbf{aviso} si no. Manda las alarmas por Telegram con la ubicación y el riesgo, y guarda los focos ya avisados para no repetirlos. Las claves (FIRMS, Telegram) van como \textit{secrets} del repositorio, nunca en el código.
+    \item \textbf{Actualización mensual} (\texttt{app/actualizar\_riesgo.py}): baja los 6 meses previos de FIRMS, los agrega al cubo y reutiliza el mismo preprocesamiento del entrenamiento para pronosticar el mes en curso.
+\end{itemize}
+
+"Tiempo real" acá es casi tiempo real: el satélite pasa pocas veces por día, el dato tarda horas en procesarse y las nubes o el humo pueden ocultar focos. Cada mensaje aclara que es un trabajo académico y que no reemplaza al Servicio Nacional de Manejo del Fuego.
+
+% ======================================================
+\section{Limitaciones}
+% ======================================================
+
+\begin{itemize}
+    \item \textbf{Las etiquetas son detecciones, no incendios.} Incluyen quemas agrícolas (el noreste) y se pierden focos bajo nubes o humo. El modelo pronostica "detecciones de FIRMS", que se parecen a "incendios" pero no son lo mismo.
+    \item \textbf{Diez años de entrenamiento.} Pocos para aprender cómo un año anómalo cambia el fuego.
+    \item \textbf{Cambio de satélite.} El modelo aprendió con S-NPP; desde noviembre de 2026 los datos de entrada vienen de NOAA-20. Es el mismo instrumento, pero el horario de paso cambia unos 50 minutos y puede detectar algo distinto: hay que vigilar el rendimiento en los próximos meses.
+    \item \textbf{Clima grueso.} MERRA-2 a $0{,}5^\circ$ interpolado no captura los valles cordilleranos.
+    \item \textbf{Variación entre semillas.} La PR-AUC de una misma configuración varía entre semillas; por eso reportamos media, desvío y el ensamble, y no conclusiones basadas en diferencias menores a ese desvío.
+    \item \textbf{Bloques espaciales.} Las celdas del borde de un bloque de test tienen vecinos de entrenamiento dentro de su recuadro de entrada (contexto observado, no etiquetas).
+    \item \textbf{Frenado temprano.} La PR-AUC de validación llega a su máximo en las primeras épocas: la red memoriza rápido los patrones de entrenamiento, lo que muestra lo poco que hay para aprender con este tamaño de datos.
+\end{itemize}
+
+% ======================================================
+\section{Conclusiones}
+% ======================================================
+
+\begin{enumerate}
+    \item \textbf{Se puede anticipar el fuego un mes antes, con límites.} La CNN alcanza una PR-AUC de 0,154 en casi tres años que no vio (enero de 2024 a noviembre de 2026), unas 29 veces el azar y 1,6 veces la climatología. En la práctica detecta 7 de cada 10 focos del mes siguiente marcando una de cada 11 celdas.
+    \item \textbf{Las redes empatan con el XGBoost, con dos ventajas.} La diferencia global entra en el ruido entre semillas, pero la CNN es la mejor en las tres regiones y sus probabilidades están calibradas, lo que permite mostrarlas en la aplicación tal cual. En zonas que no vio también se sostiene: le gana al XGBoost en 4 de 5 bloques espaciales.
+    \item \textbf{La información está en dónde hubo fuego, no en la secuencia.} La CNN del último mes rinde más que la CNN + LSTM: la convolución (la vecindad) aporta y la recurrencia no. Lo reportamos tal cual, aunque la LSTM era la arquitectura propuesta.
+    \item \textbf{El clima no mejora el pronóstico de un año nuevo}, en las cuatro familias de modelos y como valor crudo o como anomalía, incluso con diez años de entrenamiento.
+    \item \textbf{La forma de medir decide la conclusión.} Partición temporal con casi tres años de test, estadísticas calculadas solo en entrenamiento, métricas para eventos raros, varias semillas y análisis por región: con un solo año o una sola semilla, varias de estas conclusiones se habrían invertido. De hecho, con test 2022--2023 la CNN + LSTM parecía la mejor; al extender el test a 2026 dejó de serlo.
+\end{enumerate}
+
+% ======================================================
+\section{Trabajo futuro}
+% ======================================================
+
+\begin{itemize}
+    \item Separar quemas agrícolas de incendios forestales con la cobertura del suelo (ESA WorldCover, que ya usamos en IA~1) y entrenar un modelo solo para bosque y estepa.
+    \item Índices de vegetación (NDVI de MODIS) para medir cuánto combustible hay y qué tan seco está.
+    \item Clima resumido por estación en lugar de mes a mes, para ver si el problema es el exceso de variables o la falta de años.
+    \item Pronóstico estacional (2--3 meses adelante), que es el horizonte útil para planificar brigadas.
+    \item \texttt{ConvLSTM2D}, que procesa espacio y tiempo a la vez en lugar de en dos etapas.
+\end{itemize}
+
+% ======================================================
+\section*{Fuentes y referencias}
+\addcontentsline{toc}{section}{Fuentes y referencias}
+% ======================================================
+
+\begin{enumerate}[label={[\arabic*]}]
+    \item NASA FIRMS. VIIRS S-NPP 375~m Active Fire, archivo histórico y API de tiempo casi real. \url{https://firms.modaps.eosdis.nasa.gov/}
+    \item NASA POWER. Datos mensuales regionales (MERRA-2). \url{https://power.larc.nasa.gov/}
+    \item OpenTopoData, ETOPO1. \url{https://www.opentopodata.org/}
+    \item Natural Earth, límites administrativos 1:10m. \url{https://www.naturalearthdata.com/}
+    \item Hochreiter, S. y Schmidhuber, J. (1997). Long short-term memory. \textit{Neural Computation}, 9(8), 1735--1780.
+    \item Chollet, F. y Watson, M. (2025). \textit{Deep Learning with Python}, 3.ª ed. Manning.
+    \item Géron, A. (2022). \textit{Hands-On Machine Learning with Scikit-Learn, Keras \& TensorFlow}, 3.ª ed. O'Reilly.
+    \item Chen, T. y Guestrin, C. (2016). XGBoost: A scalable tree boosting system. \textit{KDD}, 785--794.
+    \item Chocobares, J. C., Formenti, A. y Ortiz, V. (2026). PatagonIA (IA y Aprendizaje Automático I). \url{https://github.com/aformen9/PatagonIA}
+    \item Fornari, J. y Rial, A. (2026). Inteligencia Artificial y Aprendizaje Automático II, material de clase. UCA Rosario.
+\end{enumerate}
+
+\end{document}

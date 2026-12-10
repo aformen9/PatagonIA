@@ -1,0 +1,20 @@
+{
+  "corrida": "cnn_solo_fuego_s42",
+  "test": {
+    "pr_auc": 0.1624862603335713,
+    "roc_auc": 0.8937825948941778,
+    "brier": 0.0048263175413012505,
+    "tasa_pos": 0.005269596978669835,
+    "umbral": 0.01535876002162695,
+    "precision": 0.040515653775322284,
+    "recall": 0.6958277254374159,
+    "f1": 0.07657274040063687
+  },
+  "parametros": 28177,
+  "canales": 3,
+  "arquitectura": "cnn",
+  "dif_guardado": 0.0,
+  "dif_tflite": 4.470348358154297e-08,
+  "kb_tflite": 117,
+  "mes_pronostico": "2026-12"
+}

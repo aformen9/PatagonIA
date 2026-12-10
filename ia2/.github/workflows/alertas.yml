@@ -1,0 +1,48 @@
+# Alertas de focos en casi tiempo real: corre cada hora en GitHub Actions.
+# Requiere tres secrets en el repo (Settings -> Secrets and variables -> Actions):
+#   FIRMS_MAP_KEY, TELEGRAM_TOKEN, TELEGRAM_CHAT_ID
+name: alertas-focos
+
+on:
+  schedule:
+    - cron: "17 * * * *"      # alertas: minuto 17 de cada hora (UTC)
+    - cron: "53 11 * * *"     # resumen diario: 8:53 de Argentina (11:53 UTC)
+  workflow_dispatch:           # botón para correrlo a mano
+    inputs:
+      prueba:
+        description: "Mandar el resumen por Telegram aunque no haya focos"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write              # para guardar app/estado/ (focos ya avisados)
+
+concurrency:
+  group: alertas
+  cancel-in-progress: false
+
+jobs:
+  alertas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas requests
+      - name: Buscar focos y avisar
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        # Resumen: en la corrida diaria y al correrlo a mano (si se marca).
+        run: >-
+          python app/alertas.py
+          ${{ (github.event.schedule == '53 11 * * *' || inputs.prueba) && '--resumen' || '' }}
+      - name: Guardar estado
+        run: |
+          git config user.name "patagonia-bot"
+          git config user.email "patagonia-bot@users.noreply.github.com"
+          git add app/estado
+          git diff --cached --quiet || git commit -m "Alertas: estado $(date -u +%F_%H%M)"
+          git push
