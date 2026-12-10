@@ -261,17 +261,6 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 
 ---
 
-## Trabajo futuro
-
-- Incorporar series temporales meteorológicas diarias como capa complementaria a la propensión estructural aquí modelada.
-- Validación de campo con el Servicio Nacional de Manejo del Fuego.
-- Monitoreo de deriva del modelo (*data drift*) y reentrenamiento periódico.
-- Extensión a otras regiones de Argentina con recalibración de umbrales.
-- (IA 2) Pasar del pronóstico mensual a uno diario o semanal con pronóstico meteorológico como entrada.
-- (IA 2) Reentrenar la CNN cuando se publique el archivo definitivo de FIRMS 2026.
-
----
-
 ## Stack
 
 Python 3.11 · pandas · numpy · scikit-learn · xgboost · matplotlib · seaborn · h3 · streamlit · joblib · KNIME (Minería)
@@ -284,16 +273,12 @@ IA 2: TensorFlow / Keras · TensorFlow Lite · pydeck · Altair · GitHub Action
 
 | Nombre | Participación |
 |--------|---------------|
-| Juan Cruz Chocobares — juancruzchocobares@uca.edu.ar | IA y ML · Minería de Datos · IA y ML II |
-| Agustín Formenti | IA y ML · Minería de Datos · IA y ML II |
-| Andrés Morenico | IA y ML · Minería de Datos |
+| Juan Cruz Chocobares | IA y AA I · Minería de Datos · IA y AA II |
+| Agustín Formenti | IA y AA I · Minería de Datos · IA y AA II |
+| Andrés Morenico | IA y AA I· Minería de Datos |
 | Lorenzo Mendes | Minería de Datos |
-| Victoria Ortiz | IA y ML II |
+| Victoria Ortiz | IA y AA II |
 
 Facultad de Química e Ingeniería, Pontificia Universidad Católica Argentina (UCA), Rosario.
 
 ---
-
-## Licencia
-
-MIT License — libre uso con atribución.
