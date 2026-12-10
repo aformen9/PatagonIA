@@ -1,0 +1,29 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796172687.392849    2214 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1796172687.430718    2214 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI AVX512_BF16 AVX512_FP16 AVX_VNNI AMX_TILE AMX_INT8 AMX_BF16 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796172688.442300    2214 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+cnn_anom semilla 7: train 918,498 muestras (0.78% positivos; por época todos los positivos + 8% de negativos), val para frenar 16,330
+Parámetros: 29,409
+Epoch 1/40
+I0000 00:00:1796172693.414912    2214 generator_dataset_op.cc:213] Memory patch applied: M_TRIM_THRESHOLD=128 kb was set.
+313/313 - 14s - 43ms/step - loss: 0.2628 - pr_auc: 0.3570 - val_loss: 0.1944 - val_pr_auc: 0.4283 - learning_rate: 0.0010
+Epoch 2/40
+313/313 - 11s - 36ms/step - loss: 0.2069 - pr_auc: 0.5566 - val_loss: 0.1769 - val_pr_auc: 0.5095 - learning_rate: 0.0010
+Epoch 3/40
+313/313 - 12s - 38ms/step - loss: 0.1767 - pr_auc: 0.6542 - val_loss: 0.1788 - val_pr_auc: 0.5553 - learning_rate: 0.0010
+Epoch 4/40
+313/313 - 12s - 37ms/step - loss: 0.1505 - pr_auc: 0.7153 - val_loss: 0.1771 - val_pr_auc: 0.5449 - learning_rate: 0.0010
+Epoch 5/40
+313/313 - 12s - 39ms/step - loss: 0.1326 - pr_auc: 0.7434 - val_loss: 0.1910 - val_pr_auc: 0.5328 - learning_rate: 0.0010
+Epoch 6/40
+313/313 - 12s - 39ms/step - loss: 0.1169 - pr_auc: 0.7687 - val_loss: 0.2223 - val_pr_auc: 0.5249 - learning_rate: 0.0010
+Epoch 7/40
+313/313 - 21s - 66ms/step - loss: 0.1063 - pr_auc: 0.7874 - val_loss: 0.2138 - val_pr_auc: 0.5303 - learning_rate: 5.0000e-04
+Epoch 8/40
+313/313 - 12s - 37ms/step - loss: 0.1029 - pr_auc: 0.7929 - val_loss: 0.2331 - val_pr_auc: 0.5225 - learning_rate: 5.0000e-04
+Epoch 9/40
+313/313 - 12s - 37ms/step - loss: 0.1027 - pr_auc: 0.7885 - val_loss: 0.2381 - val_pr_auc: 0.5201 - learning_rate: 5.0000e-04
+Entrenamiento: 1.9 min
+cnn PR-AUC test 0.156 | ROC-AUC 0.879 | recall 0.70 con precisión 0.04

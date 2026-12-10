@@ -1,0 +1,32 @@
+# Pronóstico de riesgo del mes: corre el día 3 de cada mes (los datos NRT del
+# mes anterior ya están completos) y guarda el nuevo mapa en app/modelo/.
+name: riesgo-mensual
+
+on:
+  schedule:
+    - cron: "41 9 3 * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  riesgo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas requests scipy scikit-learn tensorflow-cpu
+      - name: Pronosticar el mes en curso
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+        run: python app/actualizar_riesgo.py
+      - name: Guardar el mapa
+        run: |
+          git config user.name "patagonia-bot"
+          git config user.email "patagonia-bot@users.noreply.github.com"
+          git add app/modelo/riesgo_actual.npz
+          git diff --cached --quiet || git commit -m "Riesgo: pronóstico $(date -u +%Y-%m)"
+          git push

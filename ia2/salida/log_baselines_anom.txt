@@ -1,0 +1,5 @@
+Persistencia  PR-AUC test 0.060 | ROC-AUC 0.595 | recall 1.00 con precisión 0.01 (umbral de val para recall 0,70)
+Climatología  PR-AUC test 0.098 | ROC-AUC 0.753 | recall 1.00 con precisión 0.01 (umbral de val para recall 0,70)
+XGBoost       PR-AUC test 0.125 | ROC-AUC 0.868 | recall 0.67 con precisión 0.04 (umbral de val para recall 0,70)
+Azar (tasa de positivos en test): 0.0053
+Variables más importantes del XGBoost: climatologia 0.79, vec3_lag0 0.05, vec15_lag0 0.03, vec3_lag3 0.02, vec3_lag1 0.02, vec15_lag1 0.01, vec15_lag3 0.01, vec3_lag5 0.01
