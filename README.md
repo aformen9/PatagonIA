@@ -4,9 +4,10 @@
 > a partir de datos satelitales y ambientales públicos.
 
 **Licenciatura en Ciencia de Datos · UCA Rosario · 2026**
-Materia A: *Minería de Datos y Big Data* · Materia B: *IA y Aprendizaje Automático I*
+Materia A: *Minería de Datos y Big Data* · Materia B: *IA y Aprendizaje Automático I* · Materia C: *IA y Aprendizaje Automático II*
 
-🔗 **Aplicación desplegada:** https://patagonia.streamlit.app/
+🔗 **Aplicación desplegada (IA 1):** https://patagonia.streamlit.app/  
+🔥 **Aplicación desplegada (IA 2, pronóstico mensual y alertas):** https://patagonia-ia.streamlit.app/
 
 ---
 
@@ -14,16 +15,16 @@ Materia A: *Minería de Datos y Big Data* · Materia B: *IA y Aprendizaje Autom�
 
 PatagonIA construye un dataset geoespacial sobre una grilla hexagonal H3 (resolución 5, ~253 km² por celda) sobre la Patagonia argentina, integrando fuentes de datos públicas y gratuitas.
 
-Ese dataset es el punto de partida compartido para **dos trabajos académicos con enfoques distintos**:
+Ese dataset es el punto de partida compartido para **tres trabajos académicos con enfoques distintos**:
 
-| | Minería de Datos y Big Data | IA y Aprendizaje Automático I |
-|---|---|---|
-| **Pregunta** | ¿Qué perfiles ambientales caracterizan zonas con focos? | ¿Se puede clasificar el riesgo de un hexágono con variables ambientales? |
-| **Enfoque** | No supervisado — descubrimiento de patrones | Supervisado + no supervisado |
-| **Técnicas** | K-Means + Apriori (KNIME) | RF, XGBoost, K-Means (sklearn + xgboost) |
-| **Rol del dataset** | Entra como caja negra ya construida | Se reconstruye desde la fuente y se modela |
-| **Entregable** | `.knwf` + paper académico PDF | Notebooks + app Streamlit + paper IEEE |
-| **Carpeta** | `knime/` + `reports/` | `notebooks/` + `app/` |
+| | Minería de Datos y Big Data | IA y Aprendizaje Automático I | IA y Aprendizaje Automático II |
+|---|---|---|---|
+| **Pregunta** | ¿Qué perfiles ambientales caracterizan zonas con focos? | ¿Se puede clasificar el riesgo de un hexágono con variables ambientales? | ¿Habrá al menos un foco en cada zona de ~11 km el mes que viene? |
+| **Enfoque** | No supervisado — descubrimiento de patrones | Supervisado + no supervisado | Supervisado espacio-temporal (pronóstico) |
+| **Técnicas** | K-Means + Apriori (KNIME) | RF, XGBoost, K-Means (sklearn + xgboost) | CNN, LSTM, CNN + LSTM (Keras) vs. persistencia, climatología y XGBoost |
+| **Rol del dataset** | Entra como caja negra ya construida | Se reconstruye desde la fuente y se modela | Se rearma como cubo mensual 2012-2026 sobre grilla regular de 0,1° |
+| **Entregable** | `.knwf` + paper académico PDF | Notebooks + app Streamlit + paper IEEE | Scripts + notebook + informe + app con alertas por Telegram |
+| **Carpeta** | `knime/` + `reports/` | `notebooks/` + `app/` | `ia2/` |
 
 > **Nota sobre la relación entre ambos trabajos.** La reconstrucción del dataset realizada para la materia de IA reveló dos problemas en la fuente original (ver *Hallazgos de ingeniería de datos*) que **invierten la conclusión de dominio** obtenida en el trabajo de Minería. No se trata de un error metodológico de aquel trabajo, sino de incompletitud de la descarga original de datos. Ambos trabajos se conservan en el repositorio, y la discrepancia está documentada y cuantificada en el paper de IA.
 
@@ -38,6 +39,8 @@ Ese dataset es el punto de partida compartido para **dos trabajos académicos co
 | [OpenTopoData / SRTM](https://www.opentopodata.org/) | Elevación del terreno | API REST |
 | [ESA WorldCover 2021](https://esa-worldcover.org/) | Cobertura vegetal dominante | GeoTIFF descarga directa |
 | [IGN Argentina](https://datos.gob.ar/dataset/ign) | Rutas y asentamientos | Shapefile descarga directa |
+
+**IA 2** usa además: FIRMS VIIRS **2024-2026** por API (archivo estándar hasta agosto de 2026 y tiempo casi real después), NASA POWER **mensual** 2012-2026 y ETOPO1 (para las variantes con clima y elevación), y [Natural Earth](https://www.naturalearthdata.com/) para la máscara de Argentina y los límites provinciales.
 
 ---
 
@@ -69,6 +72,25 @@ El patrón contraintuitivo se confirma por **tres métodos independientes**: cor
 
 ---
 
+## Resultados (IA y Aprendizaje Automático II)
+
+IA 2 pasa de describir **dónde** hay actividad a pronosticar **dónde y cuándo**: para cada zona de 0,1° (~11 km) y cada mes, la probabilidad de que haya al menos un foco el mes siguiente. Cubo de **8.057 zonas × 179 meses** (2012-01 a 2026-11); entrenamiento 2012-2021, validación 2022-2023 y **test 2024-2026**, que el modelo nunca vio. Solo el 0,53 % de las zonas-mes del test tiene fuego, así que se evalúa con PR-AUC (el azar da ≈ 0,005).
+
+| Modelo | Entrada | PR-AUC test |
+|---|---|---|
+| Persistencia | ¿hubo foco el mes anterior? | 0,060 |
+| Climatología | frecuencia histórica del mes | 0,098 |
+| XGBoost | atributos tabulares del vecindario | 0,149 |
+| LSTM | secuencia de 6 meses de la celda | 0,140 |
+| CNN + LSTM | secuencia de 6 parches 15 × 15 | 0,145 |
+| **CNN** | **parche 15 × 15 del último mes** | **0,154** |
+
+Redes: ensamble de 3 semillas (42, 7, 2026). Con el umbral elegido en validación (recall 0,70), la CNN anticipa 7 de cada 10 zonas con fuego del test. En **validación espacial** (5 bloques de 2° × 2° que no se ven al entrenar) le gana a la climatología en los 5 y al XGBoost en 4. Agregar clima (NASA POWER) o memoria temporal (LSTM) **no mejoró**: la señal está en el patrón espacial del fuego reciente y en la estacionalidad.
+
+**En producción:** la CNN genera el mapa de riesgo del mes (se recalcula solo el día 3 de cada mes con GitHub Actions) y un bot de Telegram cruza cada hora los focos nuevos de FIRMS con ese mapa: 🔴 alarma si el foco cae en zona de riesgo alto, 🟠 aviso si no. La app, el bot y la actualización corren desde el espejo [choco721/PatagonIA-IA2](https://github.com/choco721/PatagonIA-IA2), porque GitHub solo ejecuta los workflows de la raíz de un repo.
+
+---
+
 ## Estructura del repositorio
 
 ```
@@ -92,6 +114,15 @@ PatagonIA/
 ├── app/                              ← TP4: app Streamlit
 │   ├── app.py
 │   └── models/                       ← Pipeline serializado (.joblib)
+│
+├── ia2/                              ← IA y Aprendizaje Automático II (trabajo final)
+│   ├── 01_…06_*.py                   ← pipeline: FIRMS → grilla, clima, baselines, redes, resultados, exportación
+│   ├── patagonia.py                  ← cubo de datos, recortes, splits y métricas
+│   ├── PatagonIA_IA2_final.ipynb     ← notebook para Colab (corre todo)
+│   ├── app/                          ← app Streamlit, bot de alertas y actualización mensual
+│   ├── salida/                       ← modelos entrenados, predicciones y métricas
+│   ├── informe/                      ← informe en LaTeX
+│   └── tests/                        ← pytest
 │
 ├── data/
 │   ├── raw/                          ← datos crudos por fuente (no versionados)
@@ -154,6 +185,16 @@ Output: `data/processed/patagonia_dataset.csv`
 streamlit run app/app.py
 ```
 
+**IA 2:** abrir `ia2/PatagonIA_IA2_final.ipynb` en Google Colab (con `ENTRENAR = False` usa las redes ya entrenadas y corre en ~10 min), o localmente:
+```bash
+cd ia2
+pip install -r requirements.txt   # Python 3.11-3.13 (TensorFlow)
+streamlit run app/app.py         # app de pronóstico y alertas
+streamlit run app/demo_focos.py   # misma app con focos simulados
+python -m pytest -q tests
+```
+Detalle completo en [`ia2/README.md`](ia2/README.md).
+
 ---
 
 ## Variables del modelo
@@ -189,6 +230,18 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 | Selección de *k* | k = 3 | Solo método del codo | Convergencia de codo, silueta e índice de Davies-Bouldin |
 | Serialización | Pipeline completo | Solo el modelo | Evita *training-serving skew* entre entrenamiento e inferencia |
 
+**Decisiones de IA 2**
+
+| Decisión | Elegido | Descartado | Por qué |
+|---|---|---|---|
+| Grilla espacial | Regular de 0,1° (~11 km) | H3 de IA 1 | La convolución necesita una grilla regular (un tensor); además da más resolución |
+| Target | Al menos un foco en la zona el mes siguiente | Cantidad de focos | Un solo incendio genera cientos de detecciones; importa si hay fuego, no cuántos píxeles |
+| Partición | Temporal por años (2012-21 / 22-23 / 24-26) + bloques espaciales | Aleatoria | Una partición aleatoria filtra el futuro y zonas vecinas al entrenamiento |
+| Desbalance (0,5 % positivos) | Submuestreo de negativos (8 % por época) + corrección de probabilidades | Pesos de clase | Entrena más rápido y la corrección devuelve probabilidades calibradas |
+| Métrica | PR-AUC + recall en umbral de validación | Accuracy / ROC-AUC | Con 0,5 % de positivos el accuracy no informa y el ROC-AUC queda inflado |
+| *Flaring* y fuentes fijas | Mismo filtro geográfico de IA 1 + celdas con ≥ 3 detecciones de tipo 1/2 | Usar el campo `type` | Los datos en tiempo casi real no traen `type` |
+| Modelo en producción | CNN (elegida en validación) | CNN + LSTM | La recurrencia no mejoró y la CNN es más simple, rápida y fácil de exportar (TFLite 117 KB) |
+
 ---
 
 ## Limitaciones conocidas
@@ -199,6 +252,13 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 - **Sin extrapolación garantizada.** El dataset solo contiene hexágonos con actividad previa. La aplicación valida las combinaciones de entrada mediante distancia de Mahalanobis respecto de la envolvente de entrenamiento, pero eso mitiga el riesgo, no lo elimina.
 - **No escala directamente a otras regiones.** El umbral de 150 focos y el filtro de *flaring* están calibrados al régimen de fuego patagónico.
 
+**De IA 2:**
+
+- **Detecciones, no incendios confirmados.** Las etiquetas incluyen quemas agrícolas y se pierden focos bajo nubes o humo.
+- **Cambio de fuente en 2026.** Desde fines de agosto los focos salen de datos en tiempo casi real (S-NPP y, desde noviembre, NOAA-20), que pueden contar menos que el archivo definitivo; hay un hueco del 28 al 31 de agosto.
+- **Horizonte mensual.** Sirve para priorizar dónde mirar en el mes, no para avisar el riesgo de un día puntual.
+- **Precisión baja en el umbral operativo**, por la rareza del fenómeno: es una herramienta de **apoyo con supervisión humana** y no reemplaza al Servicio Nacional de Manejo del Fuego.
+
 ---
 
 ## Trabajo futuro
@@ -207,6 +267,8 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 - Validación de campo con el Servicio Nacional de Manejo del Fuego.
 - Monitoreo de deriva del modelo (*data drift*) y reentrenamiento periódico.
 - Extensión a otras regiones de Argentina con recalibración de umbrales.
+- (IA 2) Pasar del pronóstico mensual a uno diario o semanal con pronóstico meteorológico como entrada.
+- (IA 2) Reentrenar la CNN cuando se publique el archivo definitivo de FIRMS 2026.
 
 ---
 
@@ -214,16 +276,19 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 
 Python 3.11 · pandas · numpy · scikit-learn · xgboost · matplotlib · seaborn · h3 · streamlit · joblib · KNIME (Minería)
 
+IA 2: TensorFlow / Keras · TensorFlow Lite · pydeck · Altair · GitHub Actions · API de Telegram · Google Colab
+
 ---
 
 ## Autores
 
 | Nombre | Participación |
 |--------|---------------|
-| Juan Cruz Chocobares — juancruzchocobares@uca.edu.ar | IA y ML · Minería de Datos |
-| Agustín Formenti | IA y ML · Minería de Datos |
+| Juan Cruz Chocobares — juancruzchocobares@uca.edu.ar | IA y ML · Minería de Datos · IA y ML II |
+| Agustín Formenti | IA y ML · Minería de Datos · IA y ML II |
 | Andrés Morenico | IA y ML · Minería de Datos |
 | Lorenzo Mendes | Minería de Datos |
+| Victoria Ortiz | IA y ML II |
 
 Facultad de Química e Ingeniería, Pontificia Universidad Católica Argentina (UCA), Rosario.
 
