@@ -360,7 +360,7 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .st-key-caja_maquina [data-testid="stFullScreenFrame"],
 .st-key-caja_maquina [data-testid="stDeckGlJsonChart"],
 .st-key-caja_maquina [data-testid="stDeckGlJsonChart"] > div:not(.zoom-mapa) {
-  height: clamp(240px, calc(100vh - 17.5rem), 600px) !important;
+  height: clamp(220px, calc(100vh - 22.5rem), 600px) !important;
   min-height: 0 !important; max-height: none !important;}
 .zonas {max-height: clamp(110px, calc(100vh - 25.5rem), 560px) !important;}
 .pasos li {margin-bottom: .5rem;}
@@ -621,6 +621,52 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
 .cn-res p {font-size: .8rem; color: var(--suave); margin: 0; line-height: 1.45;}
 .cn-arq {font: 400 .68rem 'Geist Mono', monospace; color: var(--tenue); line-height: 1.6;
   border-top: 1px solid var(--linea); padding-top: .55rem;}
+
+/* 08 máquina del tiempo */
+.st-key-card_maq {background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
+  padding: 1rem 1.1rem .9rem; box-sizing: border-box;
+  height: clamp(220px, calc(100vh - 22.5rem), 600px) !important; flex: none !important;}
+.mq {display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem;}
+.mq-n {font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--tinta);
+  font-size: clamp(2.2rem, 7vh, 3.6rem);}
+.mq-n small {font-size: .45em; color: var(--suave); letter-spacing: 0; margin-left: .1rem;}
+.mq-d {font-size: .8rem; color: var(--suave); margin-top: -.2rem;}
+.mq-filas {border-top: 1px solid var(--linea); padding-top: .4rem; display: flex;
+  flex-direction: column; gap: .3rem;}
+.mq-filas div {display: flex; justify-content: space-between; font-size: .8rem; color: var(--tenue);}
+.mq-filas b {font: 600 .86rem 'Geist Mono', monospace; color: var(--tinta);}
+.mq-filas b.ok {color: #FFB35C;}
+.mq-prom {font-size: .76rem; color: var(--tenue); border-top: 1px solid var(--linea); padding-top: .45rem;}
+.mq-prom b {color: var(--tinta); font-family: 'Geist Mono', monospace;}
+.mq-ley {display: flex; gap: 1rem; font: 400 .68rem 'Geist Mono', monospace; color: var(--tenue);
+  margin-top: auto;}
+.mq-ley i {display: inline-block; vertical-align: middle; margin-right: .35rem;}
+.mq-ley i.sq {width: 14px; height: 8px; border-radius: 2px;
+  background: linear-gradient(90deg, #C4341C, #FF6B2C, #FFB35C);}
+.mq-ley i.pt {width: 8px; height: 8px; border-radius: 50%; background: #4CC9F0;}
+/* barras clicables: un radio por mes dibujado como barra */
+.st-key-barras_maq {height: clamp(60px, 11vh, 110px);}
+.st-key-barras_maq [data-testid="stElementContainer"], .st-key-barras_maq [data-testid="stRadio"],
+.st-key-barras_maq [data-testid="stRadio"] > div {width: 100% !important; height: 100%;}
+.st-key-barras_maq [role="radiogroup"] {position: relative; display: flex !important;
+  flex-wrap: nowrap !important; gap: 3px !important; height: clamp(60px, 11vh, 110px) !important;
+  align-items: stretch !important;
+  border-bottom: 1px solid #2A2E35;}
+.st-key-barras_maq [role="radiogroup"]::before {content: ""; position: absolute; left: 0; right: 0;
+  border-top: 1px dashed #5C626C; pointer-events: none; z-index: 2;}
+.st-key-barras_maq [role="radiogroup"] > div {flex: 1 1 0 !important; min-width: 0; height: 100% !important;
+  margin: 0 !important; padding: 0 !important;}
+.st-key-barras_maq label[data-testid="stRadioOption"] {position: relative; height: 100% !important;
+  width: 100%; margin: 0 !important; padding: 0 !important; cursor: pointer; display: block;}
+.st-key-barras_maq label[data-testid="stRadioOption"] > div {display: none !important;}
+.st-key-barras_maq label[data-testid="stRadioOption"]::after {content: ""; position: absolute;
+  bottom: 0; left: 8%; right: 8%; background: #3E434C; border-radius: 3px 3px 1px 1px;
+  transition: background .15s;}
+.st-key-barras_maq label[data-testid="stRadioOption"]:hover::after {background: #6B7280;}
+.st-key-barras_maq [role="radiogroup"] > div:has(input:checked) label::after {background: #FF6B2C;}
+.mq-eje {position: relative; height: 1rem; margin-top: -.3rem;}
+.mq-eje span {position: absolute; font: 400 .64rem 'Geist Mono', monospace; color: var(--tenue);}
+.mq-eje em {display: none;}
 
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
@@ -1432,6 +1478,15 @@ LSTM (6 meses): 0,140</div>
 <b>estacionalidad</b> (la climatología del mes); los meses anteriores no agregan
 información que la red pueda aprovechar. Agregar clima de NASA POWER tampoco
 mejoró.</p>"""),
+    "falsas-alarmas": ("Falsas alarmas", f"""
+<p>Son las zonas que el modelo marcó en riesgo alto y que ese mes <b>no</b>
+tuvieron fuego. Es la otra cara de anticipar: para atrapar 7 de cada 10 zonas
+con fuego, el modelo marca muchas más de las que después se queman.</p>
+<div class="ft-dato">precisión en prueba: {pct(met.get('precision', 0), 1)}<br>
+de cada {num(1 / max(met.get('precision', 1e-9), 1e-9))} zonas marcadas, ~1 tiene fuego</div>
+<p>Es una decisión: en incendios cuesta más un foco no anticipado que una
+alarma de más. Además, una zona marcada sin fuego no es un error grosero: el
+riesgo era real y ese mes no se dio (o el satélite no lo vio por nubes o humo).</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -2062,91 +2117,101 @@ with st.container(key="pag_mira"):
 mascara = H["etiqueta"]                   # zonas analizadas (la usa la máquina del tiempo)
 
 # ------------------------------------------------------------------ máquina
+@st.cache_data
+def resumen_prueba(_pr: dict, _h: dict, mascara: np.ndarray, umbral: float,
+                   clave: str) -> pd.DataFrame:
+    """Por mes de prueba: zonas con fuego, cuántas estaban marcadas (aciertos),
+    cuántas marcó el modelo y las falsas alarmas."""
+    t_de = {m: i for i, m in enumerate(_h["meses"])}
+    ff, cc = np.nonzero(mascara)
+    filas = []
+    for i, m in enumerate(_pr["meses"]):
+        sel = _h["t"] == t_de[m]
+        obs = np.zeros(mascara.shape, dtype=bool)
+        obs[_h["f"][sel], _h["c"][sel]] = True
+        o = obs[ff, cc]
+        marc = _pr["prob"][i] >= umbral
+        filas.append({"mes": m, "zonas": int(o.sum()), "aciertos": int((o & marc).sum()),
+                      "marcadas": int(marc.sum()), "falsas": int((marc & ~o).sum())})
+    out = pd.DataFrame(filas)
+    out["acierto"] = out.aciertos / out.zonas.clip(lower=1)
+    return out
+
+
+@st.fragment
+def pagina_maquina() -> None:
+    """Pronóstico contra realidad en los 35 meses de prueba. Fragmento."""
+    seccion("maquina", "Máquina del tiempo",
+            "Los 35 meses de prueba, que el modelo nunca vio. Tocá una barra: el "
+            "color es lo que pronosticó y los puntos celestes, el fuego real.")
+    umbral = meta["umbral"]
+    res = resumen_prueba(PR, H, mascara, umbral, meta["mes"])
+    pm = list(res.mes)
+    prom = res.aciertos.sum() / max(res.zonas.sum(), 1)
+    i = st.session_state.get("mes_maq", int(res.zonas.idxmax()))
+    i = 0 if i is None else i
+    elegido, fila = pm[i], res.iloc[i]
+    m1, m2 = st.columns([2.1, 1], gap="medium")
+    with m1:
+        img, caja = superficie_mes(i, PR, mascara, umbral)
+        t_de = {m: k for k, m in enumerate(H["meses"])}
+        filas_m, cols_m = np.nonzero(mascara)
+        sel = H["t"] == t_de[elegido]
+        obs = pd.DataFrame({"lat": LAT_MAX - RES * (H["f"][sel] + 0.5),
+                            "lon": LON_MIN + RES * (H["c"][sel] + 0.5),
+                            "n": H["n"][sel]})
+        pos = np.full(mascara.shape, -1)
+        pos[filas_m, cols_m] = np.arange(len(filas_m))
+        p_obs = PR["prob"][i][pos[H["f"][sel], H["c"][sel]]]
+        obs["titulo"] = [f"Hubo fuego: {num(n)} detecciones" for n in obs.n]
+        obs["detalle"] = [f"El modelo le daba {pct(float(p), 1)} · "
+                          f"{'marcada en riesgo alto' if p >= umbral else 'no marcada'}"
+                          for p in p_obs]
+        capas_t = [pdk.Layer("BitmapLayer", image=pdk.types.String(img), bounds=caja)
+                   ] + capas_base(rotulos=False) + [
+            pdk.Layer("ScatterplotLayer", data=obs, get_position="[lon, lat]",
+                      get_radius=4500, radius_min_pixels=3,
+                      get_fill_color=[76, 201, 240, 230],
+                      get_line_color=[11, 12, 14, 255], stroked=True,
+                      line_width_min_pixels=1, pickable=True)]
+        with st.container(key="caja_maquina"):
+            st.pydeck_chart(pdk.Deck(
+                layers=capas_t, map_style=MAPA_BASE,
+                initial_view_state=pdk.ViewState(latitude=-46.4, longitude=-67.2, zoom=3.65),
+                tooltip=TOOLTIP), height=460, width="stretch")
+    with m2, st.container(key="card_maq"):
+        mes_txt = f"{MESES[int(elegido[5:]) - 1]} {elegido[:4]}"
+        st.markdown(f"""{cabecera('calendario', mes_txt.capitalize(), 'anticipadas', 'prueba')}
+<div class="mq">
+  <div class="mq-n">{num(fila.acierto * 100)}<small>%</small></div>
+  <div class="mq-d">de las zonas con fuego estaban marcadas</div>
+  <div class="mq-filas">
+    <div><span>zonas con fuego</span><b>{num(fila.zonas)}</b></div>
+    <div><span>anticipadas</span><b class="ok">{num(fila.aciertos)}</b></div>
+    <div><span>marcadas por el modelo</span><b>{num(fila.marcadas)}</b></div>
+    <div><span>{t('falsas-alarmas', 'falsas alarmas')}</span><b>{num(fila.falsas)}</b></div>
+  </div>
+  <div class="mq-prom">promedio de los 35 meses: <b>{pct(prom, 0)}</b></div>
+</div>""", unsafe_allow_html=True)
+    # Código de barras clicable: cada barra es un mes; la altura, su acierto.
+    alturas = "".join(
+        f".st-key-barras_maq [role=radiogroup] > div:nth-child({k + 1}) label::after"
+        f"{{height:{max(a, .03) * 100:.0f}%}}" for k, a in enumerate(res.acierto))
+    st.markdown(f"<style>{alturas} .st-key-barras_maq [role=radiogroup]::before"
+                f"{{bottom:{prom * 100:.0f}%}}</style>", unsafe_allow_html=True)
+    with st.container(key="barras_maq"):
+        st.radio("Mes de prueba", list(range(len(pm))), index=int(res.zonas.idxmax()),
+                 key="mes_maq", horizontal=True, label_visibility="collapsed",
+                 format_func=lambda k: f"{MES_CORTO[int(pm[k][5:]) - 1]} {pm[k][2:4]}")
+    anios = "".join(f"<span style='left:{k / len(pm) * 100:.2f}%'>{m[:4]}</span>"
+                    for k, m in enumerate(pm) if m.endswith("-01"))
+    st.markdown(f"<div class='mq-eje'>{anios}<em style='bottom:0'>prom {pct(prom, 0)}</em></div>",
+                unsafe_allow_html=True)
+
+
 with st.container(key="pag_maquina"):
     if PR is not None:
-        seccion("maquina", "Máquina del tiempo",
-                "Movete por los 35 meses de prueba, que el modelo nunca vio al "
-                "entrenar. El color es lo que pronosticó; los puntos, dónde hubo "
-                "fuego de verdad.")
-        pm = PR["meses"]
-        t_de = {m: i for i, m in enumerate(H["meses"])}
-        filas_m, cols_m = np.nonzero(mascara)
-        umbral = meta["umbral"]
-        resumen = []
-        for i, m in enumerate(pm):
-            sel = H["t"] == t_de[m]
-            obs = np.zeros(mascara.shape, dtype=bool)
-            obs[H["f"][sel], H["c"][sel]] = True
-            o = obs[filas_m, cols_m]
-            marcadas = PR["prob"][i] >= umbral
-            resumen.append({"mes": m, "fecha": pd.to_datetime(m),
-                            "zonas": int(o.sum()),
-                            "acierto": float((o & marcadas).sum() / max(o.sum(), 1)),
-                            "marcadas": int(marcadas.sum())})
-        resumen = pd.DataFrame(resumen)
-        por_def = resumen.loc[resumen.zonas.idxmax(), "mes"]
-        elegido = st.select_slider(
-            "Mes", options=list(pm), value=por_def,
-            format_func=lambda m: f"{MES_CORTO[int(m[5:]) - 1]} {m[:4]}",
-            label_visibility="collapsed")
-        i = list(pm).index(elegido)
-        fila = resumen.iloc[i]
-        m1, m2 = st.columns([2.1, 1], gap="large")
-        with m1:
-            img, caja = superficie_mes(i, PR, mascara, umbral)
-            sel = H["t"] == t_de[elegido]
-            obs = pd.DataFrame({"lat": LAT_MAX - RES * (H["f"][sel] + 0.5),
-                                "lon": LON_MIN + RES * (H["c"][sel] + 0.5),
-                                "n": H["n"][sel]})
-            pos = np.full(mascara.shape, -1)
-            pos[filas_m, cols_m] = np.arange(len(filas_m))
-            p_obs = PR["prob"][i][pos[H["f"][sel], H["c"][sel]]]
-            obs["titulo"] = [f"Hubo fuego: {num(n)} detecciones" for n in obs.n]
-            obs["detalle"] = [f"El modelo le daba {pct(float(p), 1)} · "
-                              f"{'marcada en riesgo alto' if p >= umbral else 'no marcada'}"
-                              for p in p_obs]
-            capas_t = [pdk.Layer("BitmapLayer", image=pdk.types.String(img),
-                                 bounds=caja)] + capas_base(rotulos=False) + [
-                pdk.Layer("ScatterplotLayer", data=obs, get_position="[lon, lat]",
-                          get_radius=4500, radius_min_pixels=3,
-                          get_fill_color=[76, 201, 240, 230],
-                          get_line_color=[11, 12, 14, 255], stroked=True,
-                          line_width_min_pixels=1, pickable=True)]
-            with st.container(key="caja_maquina"):
-              st.pydeck_chart(pdk.Deck(
-                layers=capas_t, map_style=MAPA_BASE,
-                initial_view_state=pdk.ViewState(latitude=-46.8, longitude=-67.4,
-                                                 zoom=3.9),
-                tooltip=TOOLTIP), height=460, width="stretch")
-        with m2:
-            mes_txt = f"{MESES[int(elegido[5:]) - 1]} {elegido[:4]}"
-            st.markdown(f"""
-<div class="panel aparece">
-  <div class="rotulo">{mes_txt} · zonas anticipadas</div>
-  <div style="margin:.8rem 0 .6rem"><span class="lectura">{num(fila.acierto * 100)}<span style="font-size:1.4rem;color:{SUAVE}">%</span></span></div>
-  <p style="margin:0">de las <b>{num(fila.zonas)} zonas</b> que tuvieron fuego
-  estaban marcadas en riesgo alto. El modelo marcó {num(fila.marcadas)}
-  zonas.</p>
-</div>""", unsafe_allow_html=True)
-            resumen["actual"] = resumen.mes == elegido
-            g = alt.Chart(resumen).mark_bar(width=5).encode(
-                x=alt.X("fecha:T", title=None, axis=alt.Axis(format="%Y",
-                                                             tickCount=3,
-                                                             grid=False)),
-                y=alt.Y("acierto:Q", title="zonas con fuego anticipadas",
-                        axis=alt.Axis(format="%")),
-                color=alt.condition("datum.actual", alt.value(FUEGO),
-                                    alt.value(NEUTRO_2)),
-                tooltip=[alt.Tooltip("mes:N", title="Mes"),
-                         alt.Tooltip("acierto:Q", title="Anticipadas",
-                                     format=".0%"),
-                         alt.Tooltip("zonas:Q", title="Zonas con fuego")]
-            ).properties(height=160)
-            st.altair_chart(tema_altair(g), width="stretch")
-            st.markdown(f"<p class='nota'>Promedio de los 35 meses, ponderado por "
-                        f"zonas: <b>{pct((resumen.acierto * resumen.zonas).sum() / resumen.zonas.sum(), 0)}</b>."
-                        f" Los meses con pocas zonas con fuego varían mucho.</p>",
-                        unsafe_allow_html=True)
+        pagina_maquina()
 
 # ------------------------------------------------------------------ alertas
 with st.container(key="pag_alertas"):
@@ -2655,7 +2720,33 @@ componentes.html("""
       ? punto.getBoundingClientRect().left : hero.getBoundingClientRect().right;
     c.style.marginRight = (m - (borde - hero.getBoundingClientRect().right)) + "px";
   };
-  const alCambiar = () => { flechaLista(); zoomMapas(); centrarPanel(); };
+  // Zoom según el alto real: deck.gl calcula la vista para el alto con que se
+  // crea el mapa (ALTO_BASE) y al achicarlo por CSS recorta arriba y abajo.
+  // Se corrige el zoom en log2(alto real / alto base), una vez por mapa, con el
+  // mismo gesto de rueda que entiende deck.gl.
+  const ALTO_BASE = {"caja_mapa": 600, "caja_maquina": 460};
+  const ajustarZoom = () => {
+    Object.entries(ALTO_BASE).forEach(([clave, base]) => {
+      const m = D.querySelector(`.st-key-${clave} [data-testid="stDeckGlJsonChart"]`);
+      const lienzo = m && m.querySelector("canvas");
+      if (!lienzo) return;
+      const r = lienzo.getBoundingClientRect();
+      if (r.height < 50 || m.dataset.zoomBase === String(Math.round(r.height))) return;
+      m.dataset.zoomBase = String(Math.round(r.height));
+      let falta = Math.log2(r.height / base);
+      const dpr = P.devicePixelRatio || 1;
+      while (Math.abs(falta) > 0.02) {
+        const paso = Math.sign(falta) * Math.min(Math.abs(falta), 0.9);
+        const x = -Math.log(Math.pow(2, 1 - Math.abs(paso)) - 1);   // inversa de la rueda de deck.gl
+        lienzo.dispatchEvent(new P.WheelEvent("wheel", {deltaY: (paso < 0 ? 1 : -1) * 100 * x * dpr,
+          deltaMode: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+          bubbles: true, cancelable: true}));
+        falta -= paso;
+      }
+    });
+  };
+  const alCambiar = () => { flechaLista(); zoomMapas(); centrarPanel(); ajustarZoom(); };
+  setTimeout(ajustarZoom, 1500);
   flechaLista(); zoomMapas(); centrarPanel(); setTimeout(alCambiar, 800);
   if (P.__alRedim) P.removeEventListener("resize", P.__alRedim);
   P.__alRedim = () => { clearTimeout(P.__tRedim); P.__tRedim = setTimeout(centrarPanel, 120); };
