@@ -471,6 +471,40 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .st-key-card_epoca > div:last-child [data-testid="stMarkdown"],
 .st-key-card_epoca > div:last-child [data-testid="stMarkdown"] > div,
 .st-key-card_epoca > div:last-child [data-testid="stMarkdownContainer"] {height: 100%;}
+/* tarjetas con gráfico que llena su alto (04 en adelante) */
+div[class*="st-key-card_g_"] {background: var(--panel); border: 1px solid var(--linea);
+  border-radius: 18px; padding: 1rem 1.1rem .8rem; box-sizing: border-box;
+  gap: .4rem !important; height: clamp(250px, calc(100vh - 18.5rem), 520px) !important;
+  flex: none !important;}
+div[class*="st-key-card_g_"] .cab {margin-bottom: .5rem;}
+div[class*="st-key-card_g_"] > div:last-child {flex: 1 1 0; min-height: 0;}
+div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdown"],
+div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdown"] > div,
+div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdownContainer"] {height: 100%;}
+.gb-bar.fantasma {background: transparent; border: 1px dashed #2A2E35;}
+.gb-bar.tu {box-shadow: 0 0 0 2px #ECEAE6;}
+.gb-bar .tu-et {color: #ECEAE6 !important; font-size: .66rem !important;}
+.gb-eje span.tu {box-shadow: inset 0 0 0 1px #ECEAE6; color: #ECEAE6;}
+.gb-eje span.act.tu {background: rgba(255,107,44,.25); color: #FFB35C;}
+.resultado {font-size: .95rem; color: var(--suave); min-height: 1.6rem;
+  display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;}
+.resultado b {color: var(--tinta); font-weight: 500;}
+.res-tag {font: 600 .66rem 'Geist Mono', monospace; letter-spacing: .1em; text-transform: uppercase;
+  padding: .22rem .55rem; border-radius: 999px;}
+.res-tag.ok {background: rgba(91,196,154,.16); color: #5BC49A;}
+.res-tag.casi {background: rgba(255,179,92,.16); color: #FFB35C;}
+.res-hint {color: var(--tenue); font-size: .86rem;}
+/* botones de meses como pastillas */
+.st-key-juego [data-testid="stButtonGroup"] {gap: .35rem !important; flex-wrap: wrap;}
+.st-key-juego button {border-radius: 999px !important; border: 1px solid rgba(255,255,255,.14) !important;
+  background: transparent !important; padding: .25rem .9rem !important; min-height: 0 !important;
+  margin: 0 !important;}
+.st-key-juego button p {font: 500 .78rem 'Geist Mono', monospace !important;}
+.st-key-juego button:hover {border-color: #FF6B2C !important;}
+.st-key-juego button[kind$="Active"], .st-key-juego button[aria-checked="true"],
+.st-key-juego button[aria-pressed="true"] {background: rgba(255,107,44,.16) !important;
+  border-color: #FF6B2C !important; color: #FFB35C !important;}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1109,6 +1143,9 @@ def kpi_html() -> str:
 
 # ------------------------------------------------------------------ glosario
 # Explicaciones a fondo de los términos subrayados: (título, html).
+_pm = serie[serie.anio <= 2025].groupby("m").agg(focos=("focos", "mean"), zonas=("zonas", "mean"))
+_ver, _inv = _pm.loc[[12, 1, 2]], _pm.loc[[8, 9]]
+
 _prec = met.get("precision", 0)
 GLOSARIO = {
     "esperadas": ("Zonas con foco esperadas", f"""
@@ -1177,6 +1214,30 @@ promedio diluiría una zona de riesgo alto entre zonas sin riesgo.</p>
 (constante RADIO_KM en app.py)</div>
 <p>La historia ("años con fuego", "último foco") cuenta los focos observados por
 el satélite en esas mismas zonas entre 2012 y 2025.</p>"""),
+    "dos-temporadas": ("Dos temporadas de fuego", f"""
+<p>Contar <b>focos</b> y contar <b>zonas con fuego</b> no da lo mismo, y la
+diferencia muestra dos temporadas:</p>
+<p><b>Verano (diciembre a febrero).</b> Pocas zonas, pero cada una con muchísimas
+detecciones: incendios grandes que arden durante días, sobre todo en bosques y
+pastizales con combustible seco.</p>
+<div class="ft-dato">verano: {num(_ver.focos.sum() / _ver.zonas.sum(), 0)} detecciones por zona con fuego<br>
+fin de invierno: {num(_inv.focos.sum() / _inv.zonas.sum(), 0)} detecciones por zona con fuego</div>
+<p><b>Fin de invierno (agosto y septiembre).</b> La mayor cantidad de zonas
+distintas con algún foco, pero chicos: en general quemas agrícolas y de
+pastizales en los valles y el este.</p>
+<p>Para el modelo importa la segunda mirada: predice <b>dónde</b> va a haber
+fuego, no cuánto.</p>"""),
+    "al-menos-uno": ("Al menos un foco por zona", f"""
+<p>El modelo no predice cuántos focos va a haber, sino algo binario: para cada
+zona de ~11 km y cada mes, <b>¿hubo al menos un foco (1) o ninguno (0)?</b></p>
+<p>La cantidad de detecciones es muy despareja: una sola zona puede tener
+cientos en un mes (el satélite pasa varias veces sobre el mismo incendio
+grande), mientras que casi todas tienen cero. Predecir la cantidad sería
+dominado por esos pocos incendios grandes.</p>
+<div class="ft-dato">máximo en una zona-mes: {num(int(H['n'].max()))} detecciones<br>
+zonas-mes con al menos un foco: {pct(met.get('tasa_pos', 0), 2)}</div>
+<p>Por eso se evalúa con PR-AUC y recall: lo que importa es ordenar bien las
+zonas y no perderse las que van a tener fuego.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -1419,6 +1480,38 @@ def barras_epoca(por_mes: pd.DataFrame, mes_num: int) -> str:
             f"<div class='gb-eje'>{eje}</div></div>")
 
 
+def grafico_barras(etq: list[str], vals: list[float], fmt, act: int | None = None,
+                   tu: int | None = None, prom: bool = True, oculto: bool = False,
+                   tips: list[str] | None = None) -> str:
+    """Barras al estilo de la referencia (HTML que llena su tarjeta).
+
+    act: barra destacada en naranja con su valor; tu: barra marcada con borde y
+    pastilla clara (la respuesta del usuario); oculto: barras punteadas sin datos.
+    """
+    tope = max(vals) * 1.2 or 1
+    media = float(np.mean(vals))
+    cols = []
+    for i, (e, v) in enumerate(zip(etq, vals)):
+        cl = ("fantasma" if oculto else "") + (" act" if i == act and not oculto else "") \
+            + (" tu" if i == tu else "")
+        alto_b = 62 if oculto else max(v / tope * 100, 1.5)
+        dentro = ""
+        if not oculto and i == act:
+            dentro = f"<em>{fmt(v)}</em>"
+        elif not oculto and i == tu:
+            dentro = "<em class='tu-et'>vos</em>"
+        tip = "" if oculto else (tips[i] if tips else f"{e}: {fmt(v)}")
+        cols.append(f"<div class='gb-col'><div class='gb-bar {cl}' style='height:{alto_b:.1f}%' "
+                    f"title='{tip}'>{dentro}</div></div>")
+    eje = "".join(f"<span class='{'act' if i == act and not oculto else ''}"
+                  f"{' tu' if i == tu else ''}'>{e}</span>" for i, e in enumerate(etq))
+    linea = ("" if oculto or not prom else
+             f"<div class='gb-prom' style='bottom:{media / tope * 100:.1f}%'>"
+             f"<span>prom {fmt(media)}</span></div>")
+    return (f"<div class='gb'><div class='gb-area'>{linea}<div class='gb-barras'>"
+            f"{''.join(cols)}</div></div><div class='gb-eje'>{eje}</div></div>")
+
+
 def barras_anio(por_anio: pd.DataFrame) -> str:
     """Por año (HTML): barras finas, el año de más fuego con un punto y su valor."""
     tope = float(por_anio.zonas.max()) or 1
@@ -1510,76 +1603,52 @@ with st.container(key="pag_zona"):
     pagina_zona()
 
 # ------------------------------------------------------------------ cuándo
-with st.container(key="pag_cuando"):
+@st.fragment
+def pagina_cuando() -> None:
+    """Juego de estacionalidad. Fragmento: responder recalcula solo esto."""
     seccion("cuando", "¿Cuándo se quema la Patagonia?",
-            "Antes de mirar el gráfico: ¿en qué mes creés que el satélite detecta "
-            "más focos?")
+            "Antes de mirar: ¿en qué mes creés que el satélite detecta más focos?")
     respuesta = st.segmented_control("Tu respuesta", MES_CORTO,
                                      label_visibility="collapsed", key="juego")
     prom = serie[serie.anio <= 2025].groupby("m").agg(
         focos=("focos", "mean"), zonas=("zonas", "mean")).reset_index()
-    prom["mes"] = prom.m.map(lambda k: MES_CORTO[k - 1])
-    mes_max = prom.loc[prom.focos.idxmax(), "mes"]
-    mes_max_z = prom.loc[prom.zonas.idxmax(), "mes"]
-    c1, c2 = st.columns([1.5, 1], gap="large")
-    if respuesta is None:
-        fantasma = prom.assign(alto=1.0)
-        with c1:
-            g = alt.Chart(fantasma).mark_bar(width=28, color=PANEL,
-                                             stroke=EJE, strokeDash=[3, 3],
-                                             cornerRadius=1).encode(
-                x=alt.X("mes:N", sort=MES_CORTO, title=None,
-                        axis=alt.Axis(labelAngle=0)),
-                y=alt.Y("alto:Q", title=None, axis=None))
-            st.altair_chart(tema_altair(g.properties(height=210)), width="stretch")
-        with c2:
-            st.markdown("<div class='panel'><div class='rotulo'>Esperando tu "
-                        "respuesta</div><p style='margin:.6rem 0 0'>Elegí un mes "
-                        "arriba. Después te mostramos cuántos focos detecta el "
-                        "satélite en cada mes y por qué la respuesta tiene "
-                        "trampa.</p></div>", unsafe_allow_html=True)
+    i_focos, i_zonas = int(prom.focos.idxmax()), int(prom.zonas.idxmax())
+    tu = MES_CORTO.index(respuesta) if respuesta else None
+    oculto = respuesta is None
+    if oculto:
+        linea = "<span class='res-hint'>Elegí un mes para ver la respuesta.</span>"
     else:
-        acerto = respuesta == mes_max
-        prom["tu"] = prom.mes == respuesta
-        with c1:
-            base = alt.Chart(prom).encode(
-                x=alt.X("mes:N", sort=MES_CORTO, title=None,
-                        axis=alt.Axis(labelAngle=0)))
-            barras = base.mark_bar(width=28, cornerRadiusTopLeft=1,
-                                   cornerRadiusTopRight=1).encode(
-                y=alt.Y("focos:Q", title="detecciones por mes (promedio 2012-25)",
-                        axis=alt.Axis(labelExpr="replace(format(datum.value, ',.0f'), ',', '.')")),
-                color=alt.condition("datum.tu", alt.value(FUEGO),
-                                    alt.value(NEUTRO)),
-                tooltip=[alt.Tooltip("mes:N", title="Mes"),
-                         alt.Tooltip("focos:Q", title="Detecciones", format=",.0f"),
-                         alt.Tooltip("zonas:Q", title="Zonas con foco",
-                                     format=".0f")])
-            linea = base.mark_line(color=TINTA, strokeWidth=1.5,
-                                   point=alt.OverlayMarkDef(color=TINTA, size=28)
-                                   ).encode(
-                y=alt.Y("zonas:Q", title="zonas con foco (línea)"))
-            st.altair_chart(tema_altair((barras + linea).resolve_scale(
-                y="independent").properties(height=240)), width="stretch")
-        with c2:
-            st.markdown(f"""
-<div class="panel aparece">
-  <div class="rotulo" style="color:{FUEGO if acerto else SUAVE}">{'Correcto' if acerto else 'Casi'}</div>
-  <h3 style="font-size:1.15rem;margin-top:.45rem">El pico de detecciones es en
-  {MESES[MES_CORTO.index(mes_max)]}.</h3>
-  <p>Pero hay <b>dos temporadas</b>, y se ven al comparar las barras (cuántos
-  focos) con la línea (cuántas zonas):</p>
-  <ul style="padding-left:1rem">
-    <li><b>Verano (dic-feb):</b> pocas zonas con muchísimos focos. Son
-    incendios grandes, que arden durante días.</li>
-    <li><b>Fin de invierno (ago-sep):</b> la mayor cantidad de zonas distintas
-    con algún foco ({MESES[MES_CORTO.index(mes_max_z)]} es el pico), en general
-    quemas chicas y agrícolas.</li>
-  </ul>
-  <p class="nota" style="margin-bottom:0">Por eso el modelo predice "al menos
-  un foco por zona" y no la cantidad: una sola zona puede tener cientos de
-  detecciones.</p>
-</div>""", unsafe_allow_html=True)
+        bien = tu == i_focos
+        linea = (f"<span class='res-tag {'ok' if bien else 'casi'}'>{'Bien' if bien else 'Casi'}</span>"
+                 f"<span>El pico de focos es en <b>{MESES[i_focos]}</b>"
+                 + ("" if bien else f", no en {MESES[tu]}") + f". Pero hay "
+                 f"{t('dos-temporadas', 'dos temporadas')}: mirá las dos tarjetas.</span>")
+    st.markdown(f"<div class='resultado'>{linea}</div>", unsafe_allow_html=True)
+    c1, c2 = st.columns(2, gap="medium")
+    with c1, st.container(key="card_g_focos"):
+        st.markdown(cabecera("llama", "Cuántos focos", None,
+                             "detecciones · promedio por mes"), unsafe_allow_html=True)
+        st.markdown("<div class='card-num'>" + ("?" if oculto else
+                    f"{num(prom.focos[i_focos])}<small>en {MESES[i_focos]}</small>")
+                    + "</div>", unsafe_allow_html=True)
+        st.markdown(grafico_barras(MES_CORTO, prom.focos.tolist(), num, act=i_focos,
+                                   tu=tu, oculto=oculto), unsafe_allow_html=True)
+    with c2, st.container(key="card_g_zonas"):
+        st.markdown(cabecera("pin", "Cuántas zonas", None,
+                             "zonas distintas con foco · promedio"), unsafe_allow_html=True)
+        st.markdown("<div class='card-num'>" + ("?" if oculto else
+                    f"{num(prom.zonas[i_zonas])}<small>en {MESES[i_zonas]}</small>")
+                    + "</div>", unsafe_allow_html=True)
+        st.markdown(grafico_barras(MES_CORTO, prom.zonas.tolist(), num, act=i_zonas,
+                                   tu=tu, oculto=oculto), unsafe_allow_html=True)
+    if not oculto:
+        st.markdown(f"<p class='nota' style='margin:0'>Por eso el modelo predice "
+                    f"{t('al-menos-uno', 'al menos un foco por zona')} y no la "
+                    f"cantidad.</p>", unsafe_allow_html=True)
+
+
+with st.container(key="pag_cuando"):
+    pagina_cuando()
 
 # ------------------------------------------------------------------ serie
 with st.container(key="pag_serie"):
