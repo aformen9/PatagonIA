@@ -447,6 +447,43 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .st-key-caja_mapa [data-testid="stDeckGlJsonChart"] {border-radius: 18px !important;
   overflow: hidden;}
 
+/* ---------- 03 Tu localidad ---------- */
+/* las dos columnas miden lo mismo; la izquierda es una tarjeta */
+.st-key-pag_zona [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {
+  height: clamp(360px, calc(100vh - 9.8rem), 560px); box-sizing: border-box; flex: none;}
+.st-key-pag_zona [data-testid="stColumn"]:first-child > [data-testid="stVerticalBlock"],
+.st-key-card_epoca, .st-key-card_anio {background: var(--panel);
+  border: 1px solid var(--linea); border-radius: 18px; padding: 1rem 1.1rem .8rem;
+  box-sizing: border-box; gap: .55rem !important;}
+.st-key-pag_zona [data-testid="stColumn"]:first-child > [data-testid="stVerticalBlock"] > div:last-child {
+  flex: 1 1 0; min-height: 0;}
+.st-key-pag_zona [data-testid="stColumn"]:first-child > [data-testid="stVerticalBlock"] > div:last-child [data-testid="stMarkdown"],
+.st-key-pag_zona [data-testid="stColumn"]:first-child > [data-testid="stVerticalBlock"] > div:last-child [data-testid="stMarkdown"] > div,
+.st-key-pag_zona [data-testid="stColumn"]:first-child > [data-testid="stVerticalBlock"] > div:last-child [data-testid="stMarkdownContainer"],
+.st-key-pag_zona .local {height: 100%;}
+.st-key-pag_zona [data-testid="stColumn"]:last-child > [data-testid="stVerticalBlock"] > div:has(.st-key-card_epoca) {
+  flex: 1 1 0; min-height: 0;}
+.st-key-card_epoca {height: 100%; justify-content: space-between;}
+.local {display: flex; flex-direction: column; gap: .55rem;}
+.local-n {display: flex; align-items: center; gap: .7rem;}
+.local .kn2, .card-num {font-weight: 600; letter-spacing: -.05em; line-height: 1;
+  font-size: clamp(2rem, 6vh, 3.2rem); color: var(--tinta);}
+.local .kn2 small, .card-num small {font-size: .42em; letter-spacing: 0; color: var(--suave);
+  margin-left: .2rem; font-weight: 500;}
+.card-num small {font-size: .8rem; margin-left: .5rem;}
+.card-num {font-size: clamp(1.6rem, 4.6vh, 2.4rem);}
+.local-d {font-size: .78rem; color: var(--tenue); margin-top: -.25rem;}
+.local-datos {display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem;
+  border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); padding: .55rem 0;}
+.local-datos b {display: block; font: 600 1rem var(--mono); color: var(--tinta);}
+.local-datos span {font-size: .7rem; color: var(--tenue); line-height: 1.3; display: block;}
+.minimapa {position: relative; flex: 1 1 0; min-height: 80px; border-radius: 12px;
+  overflow: hidden; border: 1px solid var(--linea);}
+.minimapa img, .minimapa svg {position: absolute; inset: 0; width: 100%; height: 100%;}
+.minimapa img {object-fit: cover;}
+.minimapa .mm-et {position: absolute; left: 50%; top: calc(50% + 9px); transform: translateX(-50%);
+  font: 500 .68rem var(--mono); color: #ECEAE6; text-shadow: 0 1px 3px #000;}
+
 /* ---------- tarjetas KPI de color sólido ---------- */
 .kpis {display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem;}
 @media (max-width: 1000px) {.kpis {grid-template-columns: repeat(2, 1fr);}}
@@ -1090,6 +1127,17 @@ filtro geográfico, el mismo de IA 1: se excluye todo lo que está <b>al norte d
 hay quemas reales. Por eso, si una zona queda cerca de un pueblo de la franja, se
 nombra por el rumbo ("Sur de Choele Choel"). Una mejora posible: excluir solo
 las celdas con detecciones persistentes todo el año.</p>"""),
+    "radio": ("Radio de 30 km", f"""
+<p>Para cada localidad se miran las zonas de ~11 km cuyo centro queda a menos
+de <b>{RADIO_KM} km</b> del pueblo: unas 20 a 30 zonas, según la costa y la
+franja excluida.</p>
+<p>El número grande es el de la <b>zona más expuesta</b> (el máximo), no el
+promedio: un foco en cualquiera de esas zonas le importa al pueblo, y el
+promedio diluiría una zona de riesgo alto entre zonas sin riesgo.</p>
+<div class="ft-dato">el radio es una elección de la app, no del modelo<br>
+(constante RADIO_KM en app.py)</div>
+<p>La historia ("años con fuego", "último foco") cuenta los focos observados por
+el satélite en esas mismas zonas entre 2012 y 2025.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -1263,100 +1311,187 @@ with st.container(key="pag_mapa"):
     pagina_mapa()
 
 # ------------------------------------------------------------------ tu zona
-with st.container(key="pag_zona"):
+@st.cache_data
+def localidad_mas_expuesta(_df: pd.DataFrame, mes: str) -> str:
+    """Localidad con más zonas en riesgo alto a RADIO_KM (valor inicial)."""
+    mejor, n_mejor = LOCALIDADES[0][0], -1
+    for n, _, la, lo in LOCALIDADES:
+        d = np.hypot((_df.lon - lo) * 111.32 * np.cos(np.radians(la)),
+                     (_df.lat - la) * 110.57)
+        k = int(((d <= RADIO_KM) & (_df.r >= 1)).sum())
+        if k > n_mejor:
+            mejor, n_mejor = n, k
+    return mejor
+
+
+@st.cache_data
+def mini_mapa(la0: float, lo0: float, _df: pd.DataFrame, mes: str,
+              mascara: np.ndarray) -> tuple[str, int, int, float, float]:
+    """Recorte del riesgo alrededor de una localidad (PNG suave) y su escala.
+
+    Devuelve la imagen, su ancho y alto en píxeles y los km por píxel en x e y,
+    para dibujar encima el círculo de RADIO_KM.
+    """
+    dlat, dlon, esc = 1.0, 1.7, 8
+    f0 = int(round((LAT_MAX - (la0 + dlat)) / RES)); f1 = int(round((LAT_MAX - (la0 - dlat)) / RES))
+    c0 = int(round(((lo0 - dlon) - LON_MIN) / RES)); c1 = int(round(((lo0 + dlon) - LON_MIN) / RES))
+    nf, nc = f1 - f0, c1 - c0
+    rgba = np.zeros((nf, nc, 4), dtype=np.float32)
+    rgba[..., :3] = (16, 18, 22)                          # fuera de lo analizado
+    rgba[..., 3] = 255
+    ff, cc = np.meshgrid(np.arange(f0, f1), np.arange(c0, c1), indexing="ij")
+    dentro = (ff >= 0) & (cc >= 0) & (ff < mascara.shape[0]) & (cc < mascara.shape[1])
+    tierra = np.zeros_like(dentro)
+    tierra[dentro] = mascara[ff[dentro], cc[dentro]]
+    rgba[tierra, :3] = TIERRA[:3]
+    sub = _df[(_df.f >= f0) & (_df.f < f1) & (_df.c >= c0) & (_df.c < c1)]
+    col = colorear(sub.r.to_numpy()).astype(np.float32)
+    a = col[:, 3:4] / 255
+    i, j = sub.f.to_numpy() - f0, sub.c.to_numpy() - c0
+    rgba[i, j, :3] = col[:, :3] * a + rgba[i, j, :3] * (1 - a)
+    im = Image.fromarray(rgba.astype(np.uint8), "RGBA").resize((nc * esc, nf * esc),
+                                                             Image.BICUBIC)
+    buf = io.BytesIO(); im.save(buf, format="PNG", optimize=True)
+    url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    km_x = RES * 111.32 * np.cos(np.radians(la0)) / esc
+    km_y = RES * 110.57 / esc
+    return url, nc * esc, nf * esc, float(km_x), float(km_y)
+
+
+def barras_epoca(por_mes: pd.DataFrame, mes_num: int) -> alt.LayerChart:
+    """Época del año al estilo de la referencia: barras redondeadas grises, el
+    mes actual en naranja con su valor, promedio punteado y el mes en pastilla."""
+    alto_g = 150
+    d = por_mes.assign(etq=por_mes.zonas.map(lambda v: num(v, 1)),
+                       actual=por_mes.m == mes_num)
+    prom = float(d.zonas.mean())
+    x = alt.X("mes:N", sort=MES_CORTO, title=None, axis=None,
+              scale=alt.Scale(paddingInner=.28, paddingOuter=.1))
+    base = alt.Chart(d).encode(x=x)
+    barras = base.mark_bar(cornerRadius=6).encode(
+        y=alt.Y("zonas:Q", axis=None, scale=alt.Scale(domain=[0, float(d.zonas.max()) * 1.28])),
+        color=alt.condition("datum.actual", alt.value(FUEGO), alt.value(NEUTRO)),
+        tooltip=[alt.Tooltip("mes:N", title="Mes"),
+                 alt.Tooltip("etq:N", title="Zonas con foco (prom. por año)")])
+    valor = base.transform_filter("datum.actual").mark_text(
+        dy=-10, font="Geist Mono", fontSize=12, fontWeight=600, color=BRASA).encode(
+        y="zonas:Q", text="etq:N")
+    linea = alt.Chart(pd.DataFrame({"y": [prom]})).mark_rule(
+        strokeDash=[2, 4], color=SUAVE, strokeWidth=1).encode(y="y:Q")
+    rotulo_prom = alt.Chart(pd.DataFrame({"y": [prom], "t": [f"prom. {num(prom, 1)}"]})).mark_text(
+        align="left", dy=-7, x=2, font="Geist Mono", fontSize=10, color=SUAVE).encode(
+        y="y:Q", text="t:N")
+    pastilla = base.transform_filter("datum.actual").mark_rect(
+        cornerRadius=9, color="rgba(255,107,44,.18)", width=alt.RelativeBandSize(1.25)).encode(
+        y=alt.value(alto_g + 8), y2=alt.value(alto_g + 27))
+    meses = base.mark_text(font="Geist Mono", fontSize=10.5).encode(
+        y=alt.value(alto_g + 18), text="mes:N",
+        color=alt.condition("datum.actual", alt.value(BRASA), alt.value(TENUE)))
+    return (barras + linea + rotulo_prom + valor + pastilla + meses).properties(
+        height=alto_g, padding={"left": 2, "right": 2, "top": 8, "bottom": 30},
+        autosize=alt.AutoSizeParams(type="fit-x", contains="padding"))
+
+
+def barras_anio(por_anio: pd.DataFrame) -> alt.LayerChart:
+    """Por año: barras finas, el año de más fuego marcado con un punto y su valor."""
+    alto_g = 78
+    d = por_anio.assign(maxi=por_anio.zonas == por_anio.zonas.max())
+    d["etq"] = [f"{a} · {num(z)}" for a, z in zip(d.anio, d.zonas)]
+    x = alt.X("anio:O", title=None, scale=alt.Scale(paddingInner=.55),
+              axis=alt.Axis(values=[int(d.anio.min()), int(d.anio.max())], labelAngle=0,
+                            domain=False, ticks=False, labelColor=TENUE, labelPadding=6))
+    y = alt.Y("zonas:Q", axis=None, scale=alt.Scale(domain=[0, float(d.zonas.max()) * 1.45]))
+    base = alt.Chart(d).encode(x=x, y=y)
+    barras = base.mark_bar(cornerRadius=3).encode(
+        color=alt.condition("datum.maxi", alt.value(FUEGO), alt.value(NEUTRO_2)),
+        tooltip=[alt.Tooltip("anio:O", title="Año"),
+                 alt.Tooltip("zonas:Q", title="Zonas-mes con foco")])
+    punto = base.transform_filter("datum.maxi").mark_point(
+        filled=True, size=55, color=BRASA, stroke=FONDO, strokeWidth=2, dy=-6)
+    valor = base.transform_filter("datum.maxi").mark_text(
+        dy=-17, font="Geist Mono", fontSize=11, fontWeight=600, color=BRASA).encode(text="etq:N")
+    return (barras + punto + valor).properties(
+        height=alto_g, padding={"left": 2, "right": 2, "top": 20, "bottom": 4},
+        autosize=alt.AutoSizeParams(type="fit-x", contains="padding"))
+
+
+@st.fragment
+def pagina_zona() -> None:
+    """Página de la localidad. Es un fragmento: cambiar de localidad recalcula solo esto."""
     seccion("tu-zona", "¿Cómo viene tu zona?",
-            f"Elegí una localidad y mirá el riesgo a {RADIO_KM} km a la redonda, "
-            "qué tan seguido hubo fuego ahí y en qué época del año.")
+            "El riesgo de este mes alrededor de cada localidad, y su historia.")
     nombres = sorted({n for n, *_ in LOCALIDADES})
-
-
-    @st.cache_data
-    def localidad_mas_expuesta(_df: pd.DataFrame, mes: str) -> str:
-        """Localidad con más zonas en riesgo alto a RADIO_KM (valor inicial)."""
-        mejor, n_mejor = LOCALIDADES[0][0], -1
-        for n, _, la, lo in LOCALIDADES:
-            d = np.hypot((_df.lon - lo) * 111.32 * np.cos(np.radians(la)),
-                         (_df.lat - la) * 110.57)
-            k = int(((d <= RADIO_KM) & (_df.r >= 1)).sum())
-            if k > n_mejor:
-                mejor, n_mejor = n, k
-        return mejor
-
-
     por_defecto = localidad_mas_expuesta(df, meta["mes"])
-    z1, z2 = st.columns([1, 2.3], gap="large")
+    z1, z2 = st.columns([1, 1.55], gap="medium")
     with z1:
-        elegida_loc = st.selectbox("Localidad", nombres,
-                                   index=nombres.index(por_defecto),
-                                   format_func=corto)
+        st.markdown(cabecera("pin", "Tu localidad", "radio",
+                             f"radio {RADIO_KM} km"), unsafe_allow_html=True)
+        elegida_loc = st.selectbox("Localidad", nombres, label_visibility="collapsed",
+                                   index=nombres.index(por_defecto), format_func=corto)
         la0, lo0 = next((la, lo) for n, _, la, lo in LOCALIDADES if n == elegida_loc)
         prov0 = next(p for n, p, *_ in LOCALIDADES if n == elegida_loc)
         dx = (df.lon - lo0) * 111.32 * np.cos(np.radians(la0))
         dy = (df.lat - la0) * 110.57
         cerca = df[np.hypot(dx, dy) <= RADIO_KM]
-        if len(cerca):
-            peor = cerca.loc[cerca.prob.idxmax()]
-            niv = nivel_de(float(peor.r))
-            n_alto = int((cerca.r >= 1).sum())
-            st.markdown(f"""
-<div class="panel aparece">
-  <div class="rotulo">{corto(elegida_loc)}, {prov0} · {num(len(cerca))} zonas</div>
-  <div style="display:flex;align-items:center;gap:.7rem;margin:.9rem 0 .7rem">
-    <span class="lectura">{num(float(peor.prob) * 100)}<span style="font-size:1.4rem;color:{SUAVE}">%</span></span>
-    {chip(niv, COLOR_NIVEL[niv])}</div>
-  <p style="margin:0">Riesgo de la zona más expuesta a {RADIO_KM} km este mes.
-  {('<b>' + num(n_alto) + (' zonas' if n_alto > 1 else ' zona') + '</b> en riesgo alto alrededor.') if n_alto else
-   'Ninguna zona cercana está en riesgo alto.'}</p>
-</div>""", unsafe_allow_html=True)
-        else:
-            st.info("No hay zonas analizadas cerca de esta localidad.")
-    with z2:
-        if len(cerca):
-            claves = set(zip(cerca.f, cerca.c))
-            sel = np.array([(a, b) in claves for a, b in zip(H["f"], H["c"])])
-            t_sel = H["t"][sel]
-            zm = pd.Series(np.ones(len(t_sel)), index=t_sel).groupby(level=0).sum()
-            s = serie[["mes", "anio", "m"]].copy()
-            s["zonas"] = s.index.map(zm).fillna(0)
-            por_anio = s[s.anio <= 2025].groupby("anio").zonas.sum().reset_index()
-            por_mes = s[s.anio <= 2025].groupby("m").zonas.mean().reset_index()
-            por_mes["mes"] = por_mes.m.map(lambda k: MES_CORTO[k - 1])
-            por_mes["actual"] = por_mes.m == meta["mes_num"]
-            ultimo = s[s.zonas > 0].mes.max()
-            texto_ultimo = (f"Último foco registrado a {RADIO_KM} km: "
-                            f"<b>{MESES[ultimo.month - 1]} de {ultimo.year}</b>."
-                            if pd.notna(ultimo) else
-                            f"Sin focos registrados a {RADIO_KM} km desde 2012.")
-            g1 = alt.Chart(por_anio).mark_bar(color=NEUTRO_2, width=12,
-                                              cornerRadiusTopLeft=1,
-                                              cornerRadiusTopRight=1).encode(
-                x=alt.X("anio:O", title=None, axis=alt.Axis(labelAngle=0,
-                        values=[2012, 2015, 2018, 2021, 2024])),
-                y=alt.Y("zonas:Q", title="zonas-mes con foco"),
-                tooltip=[alt.Tooltip("anio:O", title="Año"),
-                         alt.Tooltip("zonas:Q", title="Zonas-mes con foco")]
-            ).properties(height=170)
-            g2 = alt.Chart(por_mes).mark_bar(width=12, cornerRadiusTopLeft=1,
-                                             cornerRadiusTopRight=1).encode(
-                x=alt.X("mes:N", sort=MES_CORTO, title=None,
-                        axis=alt.Axis(labelAngle=0)),
-                y=alt.Y("zonas:Q", title="promedio por año"),
-                color=alt.condition("datum.actual", alt.value(FUEGO),
-                                    alt.value(NEUTRO)),
-                tooltip=[alt.Tooltip("mes:N", title="Mes"),
-                         alt.Tooltip("zonas:Q", title="Zonas con foco (prom.)",
-                                     format=".1f")]
-            ).properties(height=170)
-            g1c, g2c = st.columns(2, gap="medium")
-            g1c.markdown("<p class='tit-graf'>Por año</p>", unsafe_allow_html=True)
-            g1c.altair_chart(tema_altair(g1), width="stretch")
-            g2c.markdown(f"<p class='tit-graf'>Época del año <span style='color:"
-                         f"{FUEGO};font-weight:400'>· {MESES[meta['mes_num'] - 1]}"
-                         f"</span></p>", unsafe_allow_html=True)
-            g2c.altair_chart(tema_altair(g2), width="stretch")
-            st.markdown(f"<p class='nota'>{texto_ultimo} Historia 2012-2025 de las "
-                        f"zonas a {RADIO_KM} km de {corto(elegida_loc)}.</p>",
+        if not len(cerca):
+            st.markdown("<p class='nota'>No hay zonas analizadas cerca de esta "
+                        "localidad (puede estar en la franja excluida).</p>",
                         unsafe_allow_html=True)
+            return
+        peor = cerca.loc[cerca.prob.idxmax()]
+        niv = nivel_de(float(peor.r))
+        n_alto = int((cerca.r >= 1).sum())
+        claves = set(zip(cerca.f, cerca.c))
+        sel = np.array([(a, b) in claves for a, b in zip(H["f"], H["c"])])
+        t_sel = H["t"][sel]
+        zm = pd.Series(np.ones(len(t_sel)), index=t_sel).groupby(level=0).sum()
+        s = serie[["mes", "anio", "m"]].copy()
+        s["zonas"] = s.index.map(zm).fillna(0)
+        hist = s[s.anio <= 2025]
+        mismo = hist[hist.m == meta["mes_num"]]
+        anios_fuego, anios_tot = int((mismo.zonas > 0).sum()), len(mismo)
+        ultimo = s[s.zonas > 0].mes.max()
+        url, w, h, kx, ky = mini_mapa(la0, lo0, df, meta["mes"], H["etiqueta"])
+        st.markdown(f"""
+<div class="local">
+  <div class="local-n"><span class="kn2">{num(float(peor.prob) * 100)}<small>%</small></span>
+    {chip(niv, COLOR_NIVEL[niv])}</div>
+  <div class="local-d">riesgo de la zona más expuesta · {prov0}</div>
+  <div class="local-datos">
+    <div><b>{num(n_alto)}</b><span>de {num(len(cerca))} zonas en riesgo alto</span></div>
+    <div><b>{anios_fuego}/{anios_tot}</b><span>{MESES[meta['mes_num'] - 1]}s con fuego, 2012-25</span></div>
+    <div><b>{(MES_CORTO[ultimo.month - 1] + ' ' + str(ultimo.year)[2:]) if pd.notna(ultimo) else '—'}</b><span>último foco a {RADIO_KM} km</span></div>
+  </div>
+  <div class="minimapa">
+    <img src="{url}" alt="Riesgo alrededor de {corto(elegida_loc)}">
+    <svg viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid slice">
+      <ellipse cx="{w / 2}" cy="{h / 2}" rx="{RADIO_KM / kx:.1f}" ry="{RADIO_KM / ky:.1f}"
+        fill="none" stroke="#ECEAE6" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/>
+      <circle cx="{w / 2}" cy="{h / 2}" r="4" fill="#ECEAE6"/>
+    </svg>
+    <span class="mm-et">{corto(elegida_loc)}</span>
+  </div>
+</div>""", unsafe_allow_html=True)
+    with z2:
+        por_mes = hist.groupby("m").zonas.mean().reset_index()
+        por_mes["mes"] = por_mes.m.map(lambda k: MES_CORTO[k - 1])
+        por_anio = hist.groupby("anio").zonas.sum().reset_index()
+        actual = float(por_mes.loc[por_mes.m == meta["mes_num"], "zonas"].iloc[0])
+        with st.container(key="card_epoca"):
+            st.markdown(cabecera("calendario", "Época del año", None,
+                                 "zonas con foco · prom. por año"), unsafe_allow_html=True)
+            st.markdown(f"<div class='card-num'>{num(actual, 1)}<small>zonas en "
+                        f"{MESES[meta['mes_num'] - 1]}</small></div>", unsafe_allow_html=True)
+            st.altair_chart(tema_altair(barras_epoca(por_mes, meta["mes_num"])),
+                            width="stretch")
+        with st.container(key="card_anio"):
+            st.markdown(cabecera("barras", "Por año", None, "zonas-mes con foco"),
+                        unsafe_allow_html=True)
+            st.altair_chart(tema_altair(barras_anio(por_anio)), width="stretch")
+
+
+with st.container(key="pag_zona"):
+    pagina_zona()
 
 # ------------------------------------------------------------------ cuándo
 with st.container(key="pag_cuando"):
