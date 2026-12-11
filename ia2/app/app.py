@@ -599,15 +599,19 @@ def capas_base(rotulos: bool = True) -> list[pdk.Layer]:
                        filled=False, get_line_color=[255, 255, 255, 46],
                        line_width_min_pixels=1)]
     if rotulos:
-        rot = pd.DataFrame([{"nombre": corto(n), "lat": la, "lon": lo}
+        # Los pueblos dentro de la franja excluida van apagados: ahí no hay
+        # pronóstico.
+        rot = pd.DataFrame([{"nombre": corto(n), "lat": la, "lon": lo,
+                             "color": [130, 136, 146, 150] if en_franja(la, lo)
+                             else [236, 234, 230, 220]}
                             for n, _, la, lo in LOCALIDADES if n in ROTULOS])
         capas += [
             pdk.Layer("ScatterplotLayer", data=rot, get_position="[lon, lat]",
                       get_radius=1, radius_min_pixels=2,
-                      get_fill_color=[236, 234, 230, 200]),
+                      get_fill_color="color"),
             pdk.Layer("TextLayer", data=rot, get_position="[lon, lat]",
                       get_text="nombre", get_size=12,
-                      get_color=[236, 234, 230, 220], get_pixel_offset=[7, 0],
+                      get_color="color", get_pixel_offset=[7, 0],
                       get_text_anchor="'start'",
                       get_alignment_baseline="'center'",
                       font_family=pdk.types.String("Geist, Inter, sans-serif"),
@@ -654,7 +658,13 @@ _pos = {n: (la, lo) for n, _, la, lo in LOCALIDADES}
 zonas["rumbo"] = [rumbo(r.lat - _pos[r.localidad][0], r.lon - _pos[r.localidad][1],
                         r.lat) for r in zonas.itertuples()]
 zonas["excluida"] = [en_franja(*_pos[l]) for l in zonas.localidad]
-top3 = [corto(l) for l in zonas.localidad.head(3)]
+# Si el pueblo quedó dentro de la franja excluida, el grupo no puede llevar su
+# nombre a secas (en el mapa el pueblo está en la zona gris): se nombra por el
+# rumbo, "Sur de Choele Choel".
+zonas["nombre"] = [f"{r.rumbo.capitalize()} de {corto(r.localidad)}" if r.excluida
+                   else corto(r.localidad) for r in zonas.itertuples()]
+top3 = [f"el {r.rumbo} de <em>{corto(r.localidad)}</em>" if r.excluida
+        else f"<em>{corto(r.localidad)}</em>" for r in zonas.head(3).itertuples()]
 
 # ------------------------------------------------------------------ portada
 st.markdown(f"""
@@ -669,8 +679,8 @@ st.markdown(f"""
 <div class="hero" id="inicio">
   <div class="aparece">
     <div class="ante">Pronóstico · {meta['mes_texto']} {meta['anio']}</div>
-    <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra en la
-    zona de <em>{top3[0]}</em>, <em>{top3[1]}</em> y <em>{top3[2]}</em>.</h1>
+    <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra en
+    {top3[0]}, {top3[1]} y {top3[2]}.</h1>
     <p class="bajada">Una red neuronal convolucional mira dónde hubo fuego el
     último mes y la historia de cada lugar, y estima la probabilidad de que
     aparezca <b>al menos un foco</b> en cada zona de ~11 km de la Patagonia
@@ -730,7 +740,7 @@ with col_lado:
     vista = zonas if prov == provs[0] else zonas[zonas.provincia == prov]
     vista = vista.reset_index(drop=True)
     opciones = ["Toda la Patagonia"] + [
-        f"{corto(r.localidad)} · {r.provincia}" for r in vista.itertuples()]
+        f"{r.nombre} · {r.provincia}" for r in vista.itertuples()]
     foco_sel = st.selectbox("Acercar el mapa a", opciones,
                             key=f"acercar_{prov}")
     elegida = (vista.iloc[opciones.index(foco_sel) - 1]
@@ -738,22 +748,22 @@ with col_lado:
     tope = max(int(vista.celdas.max()) if len(vista) else 1, 1)
     filas_z = "".join(
         f"<div class='zona'><span class='k'>{k + 1:02d}</span><div>"
-        f"<div class='nom'>{corto(r.localidad)}{'*' if r.excluida else ''} "
+        f"<div class='nom'>{r.nombre} "
         f"<span class='prov'>· {r.provincia}</span></div>"
-        f"<div class='prov'>{'alrededor' if r.km < 15 else f'a ~{r.km:.0f} km al {r.rumbo}'}"
+        f"<div class='prov'>{'alrededor del pueblo' if r.km < 15 else f'a ~{r.km:.0f} km al {r.rumbo} de {corto(r.localidad)}'}"
         f"</div><div class='bar'><span style='width:"
         f"{r.celdas / tope * 100:.0f}%'></span></div></div>"
         f"<div class='val'>{num(r.celdas)}<small>máx {pct(r.maximo, 0)}"
         f"</small></div></div>"
         for k, r in enumerate(vista.head(25).itertuples()))
     fuera = [corto(l) for l in vista.head(25).localidad[vista.head(25).excluida]]
-    nota_fuera = (f"<div class='nota' style='margin-top:.6rem'>* {', '.join(fuera)} "
+    nota_fuera = (f"<div class='nota' style='margin-top:.6rem'>{', '.join(fuera)} "
                   f"{'queda' if len(fuera) == 1 else 'quedan'} dentro de la franja "
-                  f"excluida: sus zonas en riesgo están fuera de ella, a la distancia y rumbo indicados.</div>"
-                  if fuera else "")
+                  f"gris, que no se analiza: por eso sus zonas se nombran por el "
+                  f"rumbo («Sur de…»).</div>" if fuera else "")
     st.markdown(f"<div class='nota' style='margin-top:.2rem'>Zonas de ~11 km "
-                f"en riesgo alto, agrupadas por la localidad más cercana "
-                f"(distancia mediana y rumbo desde el pueblo).</div>"
+                f"en riesgo alto, agrupadas por la localidad más cercana. El "
+                f"número coincide con el del mapa.</div>"
                 f"<div class='zonas'>{filas_z}</div>{nota_fuera}",
                 unsafe_allow_html=True)
 
@@ -784,6 +794,24 @@ with col_mapa:
                       radius_min_pixels=4, get_fill_color=[76, 201, 240, 255],
                       get_line_color=[11, 12, 14, 255], stroked=True,
                       line_width_min_pixels=1.5, pickable=True)]
+    # Números del ranking sobre el mapa, en el centro de cada grupo.
+    marcas = pd.DataFrame({"lat": vista.lat.head(10), "lon": vista.lon.head(10),
+                           "k": [f"{k + 1:02d}" for k in range(min(len(vista), 10))],
+                           "titulo": vista.nombre.head(10) + " · " + vista.provincia.head(10),
+                           "detalle": [f"{num(c)} zonas en riesgo alto · máximo {pct(m, 0)}"
+                                       for c, m in zip(vista.celdas.head(10),
+                                                       vista.maximo.head(10))]})
+    capas += [
+        pdk.Layer("ScatterplotLayer", data=marcas, get_position="[lon, lat]",
+                  get_radius=1, radius_min_pixels=10, radius_max_pixels=10,
+                  get_fill_color=[11, 12, 14, 225], stroked=True,
+                  get_line_color=[236, 234, 230, 235], line_width_min_pixels=1,
+                  pickable=True),
+        pdk.Layer("TextLayer", data=marcas, get_position="[lon, lat]",
+                  get_text="k", get_size=10, get_color=[236, 234, 230, 255],
+                  get_text_anchor="'middle'", get_alignment_baseline="'center'",
+                  font_family=pdk.types.String("Geist Mono, monospace"),
+                  font_weight=600)]
     if elegida is not None:
         vista_mapa = pdk.ViewState(latitude=float(elegida.lat),
                                    longitude=float(elegida.lon), zoom=6.6,
