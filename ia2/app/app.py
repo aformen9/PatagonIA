@@ -372,12 +372,15 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
        z-index: 999990; display: flex; flex-direction: column; gap: 1.15rem;
        padding: .5rem 0;}
 @media (max-width: 1000px) {#riel {display: none;}}
-#riel .riel-linea {position: absolute; right: 4px; top: .95rem; bottom: .95rem;
+#riel .riel-linea {position: absolute; right: calc(.35rem + 4px); top: .95rem; bottom: .95rem;
                    width: 1px; background: rgba(255,255,255,.12);}
 #riel .riel-prog {position: absolute; left: 0; top: 0; width: 1px; height: 0;
                   background: var(--fuego); transition: height .15s linear;}
+/* el índice solo ocupa la columna de puntos: las etiquetas flotan a la
+   izquierda sin tapar lo que hay debajo hasta que el puntero toca la línea */
+#riel {padding: .5rem .35rem;}
 #riel a {position: relative; display: flex; align-items: center;
-         justify-content: flex-end; gap: .75rem; height: 10px;
+         justify-content: center; width: 9px; height: 10px;
          text-decoration: none;}
 #riel a i {width: 9px; height: 9px; border-radius: 50%; flex: none;
            background: var(--fondo); border: 1px solid var(--tenue);
@@ -390,12 +393,13 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
               text-transform: uppercase; color: var(--suave); white-space: nowrap;
               background: rgba(18,20,24,.94); border: 1px solid var(--linea);
               padding: .24rem .5rem; border-radius: 3px; opacity: 0;
-              transform: translateX(6px); pointer-events: none;
+              position: absolute; right: 1.35rem; top: 50%;
+              transform: translate(6px, -50%); pointer-events: none;
               transition: opacity .2s, transform .2s, color .2s;}
 #riel a span em {font-style: normal; color: var(--tenue); margin-right: .45rem;}
-#riel:hover a span {opacity: 1; transform: none; pointer-events: auto;}
+#riel:hover a span {opacity: 1; transform: translate(0, -50%); pointer-events: auto;}
 #riel a:hover span {color: var(--tinta);}
-#riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: none;}
+#riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: translate(0, -50%);}
 #riel a.activo span {color: var(--fuego);}
 
 /* ---------- widgets de Streamlit ---------- */
