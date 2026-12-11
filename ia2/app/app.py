@@ -31,7 +31,7 @@ import pandas as pd
 import pydeck as pdk
 import streamlit as st
 import streamlit.components.v1 as componentes
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from localidades import LOCALIDADES, mas_cercana
 from superficie import colorear, degradado_css, posicion, superficie
@@ -449,6 +449,8 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 
 /* ---------- 03 Tu localidad ---------- */
 /* las dos columnas miden lo mismo; la izquierda es una tarjeta */
+.st-key-pag_zona .cab {margin-bottom: .8rem;}
+.st-key-pag_zona .card-num {margin-bottom: .2rem;}
 .st-key-pag_zona [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {
   height: clamp(360px, calc(100vh - 9.8rem), 560px); box-sizing: border-box; flex: none;}
 .st-key-pag_zona [data-testid="stColumn"]:first-child > [data-testid="stVerticalBlock"],
@@ -463,7 +465,44 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .st-key-pag_zona .local {height: 100%;}
 .st-key-pag_zona [data-testid="stColumn"]:last-child > [data-testid="stVerticalBlock"] > div:has(.st-key-card_epoca) {
   flex: 1 1 0; min-height: 0;}
-.st-key-card_epoca {height: 100%; justify-content: space-between;}
+.st-key-card_epoca {height: 100%;}
+/* los gráficos llenan lo que queda de su tarjeta */
+.st-key-card_epoca > div:last-child {flex: 1 1 0; min-height: 0;}
+.st-key-card_epoca > div:last-child [data-testid="stMarkdown"],
+.st-key-card_epoca > div:last-child [data-testid="stMarkdown"] > div,
+.st-key-card_epoca > div:last-child [data-testid="stMarkdownContainer"] {height: 100%;}
+/* gráfico de barras en HTML (estilo de la referencia) */
+.gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
+.gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
+.st-key-card_anio {padding-bottom: 1rem !important;}
+.gb-area {position: relative; flex: 1 1 0; min-height: 0; margin-left: 4.2rem;
+  border-bottom: 1px solid #2A2E35;}
+.gb.anio .gb-area {margin-left: 0;}
+.gb-barras {position: absolute; inset: 1.6rem 0 0 0; display: flex; align-items: flex-end; gap: 2.2%;}
+.gb-col {flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center;}
+.gb-bar {width: 100%; background: #2B2F36; border-radius: 7px 7px 3px 3px; position: relative;
+  transition: background .15s;}
+.gb-bar:hover {background: #3E434C;}
+.gb-bar.act {background: #FF6B2C;}
+.gb-bar em {position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  font: 600 .8rem 'Geist Mono', monospace; font-style: normal; color: #FFB35C; white-space: nowrap;}
+.gb-bar.fina {width: 42%; border-radius: 4px;}
+.gb-bar.fina.act i {position: absolute; top: -5px; left: 50%; width: 10px; height: 10px;
+  transform: translateX(-50%); border-radius: 50%; background: #FFB35C; border: 2px solid #121418;}
+.gb-bar.fina em {bottom: calc(100% + 9px); font-size: .72rem;}
+.gb-prom {position: absolute; left: -4.2rem; right: 0; height: 0; border-top: 1px dashed #5C626C;
+  z-index: 1; pointer-events: none;}
+.gb-prom span {position: absolute; left: 0; top: 0; transform: translateY(-50%);
+  background: #2A2E35; color: #ECEAE6; font: 500 .66rem 'Geist Mono', monospace;
+  padding: .18rem .45rem; border-radius: 4px;}
+.gb-prom span::after {content: ""; position: absolute; right: -5px; top: 50%; transform: translateY(-50%);
+  border: 5px solid transparent; border-right: 0; border-left-color: #2A2E35;}
+.gb-eje {display: flex; gap: 2.2%; margin-left: 4.2rem;}
+.gb-eje span {flex: 1; text-align: center; font: 400 .68rem 'Geist Mono', monospace;
+  color: #5C626C; padding: .12rem 0; border-radius: 999px;}
+.gb-eje span.act {background: rgba(255,107,44,.18); color: #FFB35C;}
+.gb-eje.extremos {justify-content: space-between; margin-left: 0;}
+.gb-eje.extremos span {flex: none;}
 .local {display: flex; flex-direction: column; gap: .55rem;}
 .local-n {display: flex; align-items: center; gap: .7rem;}
 .local .kn2, .card-num {font-weight: 600; letter-spacing: -.05em; line-height: 1;
@@ -1332,7 +1371,7 @@ def mini_mapa(la0: float, lo0: float, _df: pd.DataFrame, mes: str,
     Devuelve la imagen, su ancho y alto en píxeles y los km por píxel en x e y,
     para dibujar encima el círculo de RADIO_KM.
     """
-    dlat, dlon, esc = 1.0, 1.7, 8
+    dlat, dlon, esc = 0.8, 1.35, 8
     f0 = int(round((LAT_MAX - (la0 + dlat)) / RES)); f1 = int(round((LAT_MAX - (la0 - dlat)) / RES))
     c0 = int(round(((lo0 - dlon) - LON_MIN) / RES)); c1 = int(round(((lo0 + dlon) - LON_MIN) / RES))
     nf, nc = f1 - f0, c1 - c0
@@ -1349,8 +1388,9 @@ def mini_mapa(la0: float, lo0: float, _df: pd.DataFrame, mes: str,
     a = col[:, 3:4] / 255
     i, j = sub.f.to_numpy() - f0, sub.c.to_numpy() - c0
     rgba[i, j, :3] = col[:, :3] * a + rgba[i, j, :3] * (1 - a)
-    im = Image.fromarray(rgba.astype(np.uint8), "RGBA").resize((nc * esc, nf * esc),
-                                                             Image.BICUBIC)
+    im = (Image.fromarray(rgba.astype(np.uint8), "RGBA")
+          .resize((nc * esc, nf * esc), Image.NEAREST)
+          .filter(ImageFilter.GaussianBlur(esc * 0.55)))
     buf = io.BytesIO(); im.save(buf, format="PNG", optimize=True)
     url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
     km_x = RES * 111.32 * np.cos(np.radians(la0)) / esc
@@ -1358,61 +1398,38 @@ def mini_mapa(la0: float, lo0: float, _df: pd.DataFrame, mes: str,
     return url, nc * esc, nf * esc, float(km_x), float(km_y)
 
 
-def barras_epoca(por_mes: pd.DataFrame, mes_num: int) -> alt.LayerChart:
-    """Época del año al estilo de la referencia: barras redondeadas grises, el
-    mes actual en naranja con su valor, promedio punteado y el mes en pastilla."""
-    alto_g = 150
-    d = por_mes.assign(etq=por_mes.zonas.map(lambda v: num(v, 1)),
-                       actual=por_mes.m == mes_num)
-    prom = float(d.zonas.mean())
-    x = alt.X("mes:N", sort=MES_CORTO, title=None, axis=None,
-              scale=alt.Scale(paddingInner=.28, paddingOuter=.1))
-    base = alt.Chart(d).encode(x=x)
-    barras = base.mark_bar(cornerRadius=6).encode(
-        y=alt.Y("zonas:Q", axis=None, scale=alt.Scale(domain=[0, float(d.zonas.max()) * 1.28])),
-        color=alt.condition("datum.actual", alt.value(FUEGO), alt.value(NEUTRO)),
-        tooltip=[alt.Tooltip("mes:N", title="Mes"),
-                 alt.Tooltip("etq:N", title="Zonas con foco (prom. por año)")])
-    valor = base.transform_filter("datum.actual").mark_text(
-        dy=-10, font="Geist Mono", fontSize=12, fontWeight=600, color=BRASA).encode(
-        y="zonas:Q", text="etq:N")
-    linea = alt.Chart(pd.DataFrame({"y": [prom]})).mark_rule(
-        strokeDash=[2, 4], color=SUAVE, strokeWidth=1).encode(y="y:Q")
-    rotulo_prom = alt.Chart(pd.DataFrame({"y": [prom], "t": [f"prom. {num(prom, 1)}"]})).mark_text(
-        align="left", dy=-7, x=2, font="Geist Mono", fontSize=10, color=SUAVE).encode(
-        y="y:Q", text="t:N")
-    pastilla = base.transform_filter("datum.actual").mark_rect(
-        cornerRadius=9, color="rgba(255,107,44,.18)", width=alt.RelativeBandSize(1.25)).encode(
-        y=alt.value(alto_g + 8), y2=alt.value(alto_g + 27))
-    meses = base.mark_text(font="Geist Mono", fontSize=10.5).encode(
-        y=alt.value(alto_g + 18), text="mes:N",
-        color=alt.condition("datum.actual", alt.value(BRASA), alt.value(TENUE)))
-    return (barras + linea + rotulo_prom + valor + pastilla + meses).properties(
-        height=alto_g, padding={"left": 2, "right": 2, "top": 8, "bottom": 30},
-        autosize=alt.AutoSizeParams(type="fit-x", contains="padding"))
+def barras_epoca(por_mes: pd.DataFrame, mes_num: int) -> str:
+    """Época del año al estilo de la referencia (HTML, llena su tarjeta): barras
+    redondeadas grises, el mes actual en naranja con su valor, promedio con
+    etiqueta a la izquierda y el mes en una pastilla."""
+    tope = float(por_mes.zonas.max()) * 1.2 or 1
+    prom = float(por_mes.zonas.mean())
+    cols = "".join(
+        f"<div class='gb-col'><div class='gb-bar{' act' if r.m == mes_num else ''}' "
+        f"style='height:{max(r.zonas / tope * 100, 1.5):.1f}%' "
+        f"title='{MESES[r.m - 1]}: {num(r.zonas, 1)} zonas con foco (promedio por año)'>"
+        + (f"<em>{num(r.zonas, 1)}</em>" if r.m == mes_num else "") + "</div></div>"
+        for r in por_mes.itertuples())
+    eje = "".join(f"<span class='{'act' if r.m == mes_num else ''}'>{r.mes}</span>"
+                  for r in por_mes.itertuples())
+    return (f"<div class='gb'><div class='gb-area'>"
+            f"<div class='gb-prom' style='bottom:{prom / tope * 100:.1f}%'>"
+            f"<span>prom {num(prom, 1)}</span></div>"
+            f"<div class='gb-barras'>{cols}</div></div>"
+            f"<div class='gb-eje'>{eje}</div></div>")
 
 
-def barras_anio(por_anio: pd.DataFrame) -> alt.LayerChart:
-    """Por año: barras finas, el año de más fuego marcado con un punto y su valor."""
-    alto_g = 78
-    d = por_anio.assign(maxi=por_anio.zonas == por_anio.zonas.max())
-    d["etq"] = [f"{a} · {num(z)}" for a, z in zip(d.anio, d.zonas)]
-    x = alt.X("anio:O", title=None, scale=alt.Scale(paddingInner=.55),
-              axis=alt.Axis(values=[int(d.anio.min()), int(d.anio.max())], labelAngle=0,
-                            domain=False, ticks=False, labelColor=TENUE, labelPadding=6))
-    y = alt.Y("zonas:Q", axis=None, scale=alt.Scale(domain=[0, float(d.zonas.max()) * 1.45]))
-    base = alt.Chart(d).encode(x=x, y=y)
-    barras = base.mark_bar(cornerRadius=3).encode(
-        color=alt.condition("datum.maxi", alt.value(FUEGO), alt.value(NEUTRO_2)),
-        tooltip=[alt.Tooltip("anio:O", title="Año"),
-                 alt.Tooltip("zonas:Q", title="Zonas-mes con foco")])
-    punto = base.transform_filter("datum.maxi").mark_point(
-        filled=True, size=55, color=BRASA, stroke=FONDO, strokeWidth=2, dy=-6)
-    valor = base.transform_filter("datum.maxi").mark_text(
-        dy=-17, font="Geist Mono", fontSize=11, fontWeight=600, color=BRASA).encode(text="etq:N")
-    return (barras + punto + valor).properties(
-        height=alto_g, padding={"left": 2, "right": 2, "top": 20, "bottom": 4},
-        autosize=alt.AutoSizeParams(type="fit-x", contains="padding"))
+def barras_anio(por_anio: pd.DataFrame) -> str:
+    """Por año (HTML): barras finas, el año de más fuego con un punto y su valor."""
+    tope = float(por_anio.zonas.max()) or 1
+    cols = "".join(
+        f"<div class='gb-col'><div class='gb-bar fina{' act' if z == tope else ''}' "
+        f"style='height:{max(z / tope * 100, 3):.1f}%' title='{a}: {num(z)} zonas-mes con foco'>"
+        + (f"<i></i><em>{a} · {num(z)}</em>" if z == tope else "") + "</div></div>"
+        for a, z in zip(por_anio.anio, por_anio.zonas))
+    return (f"<div class='gb anio'><div class='gb-area'><div class='gb-barras'>{cols}</div></div>"
+            f"<div class='gb-eje extremos'><span>{por_anio.anio.min()}</span>"
+            f"<span>{por_anio.anio.max()}</span></div></div>")
 
 
 @st.fragment
@@ -1482,12 +1499,11 @@ def pagina_zona() -> None:
                                  "zonas con foco · prom. por año"), unsafe_allow_html=True)
             st.markdown(f"<div class='card-num'>{num(actual, 1)}<small>zonas en "
                         f"{MESES[meta['mes_num'] - 1]}</small></div>", unsafe_allow_html=True)
-            st.altair_chart(tema_altair(barras_epoca(por_mes, meta["mes_num"])),
-                            width="stretch")
+            st.markdown(barras_epoca(por_mes, meta["mes_num"]), unsafe_allow_html=True)
         with st.container(key="card_anio"):
             st.markdown(cabecera("barras", "Por año", None, "zonas-mes con foco"),
                         unsafe_allow_html=True)
-            st.altair_chart(tema_altair(barras_anio(por_anio)), width="stretch")
+            st.markdown(barras_anio(por_anio), unsafe_allow_html=True)
 
 
 with st.container(key="pag_zona"):
