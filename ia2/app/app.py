@@ -593,6 +593,35 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
   transition: opacity .15s;}
 .pv.top .pv-ir {color: #0B0C0E;}
 
+/* 07 lo que mira la red: 3 capas + salida */
+.st-key-zona_mira {max-width: 460px;}
+.cn {display: grid; grid-template-columns: 1fr 1.6rem 1fr 1.6rem 1fr 1.6rem 1.15fr;
+  align-items: stretch; height: clamp(260px, calc(100vh - 15.5rem), 470px);}
+.cn-op {align-self: center; text-align: center; font: 500 1.2rem 'Geist Mono', monospace;
+  color: var(--tenue);}
+.cn-tar {background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
+  padding: .9rem 1rem .8rem; display: flex; flex-direction: column; min-width: 0; min-height: 0;}
+.cn-tar .cab {margin-bottom: .6rem;}
+.cn-tar .cab b {font-size: .88rem;}
+/* la grilla llena su tarjeta (cuadrada); el recuadro blanco es 1/15 de su lado */
+.cn-img {position: relative; flex: 1 1 0; min-height: 0; container-type: size;
+  display: grid; place-items: center;}
+.cn-img img {width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+  image-rendering: pixelated; border-radius: 8px;}
+.cn-centro {position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: calc(min(100cqw, 100cqh) / 15); height: calc(min(100cqw, 100cqh) / 15);
+  outline: 2px solid #ECEAE6; outline-offset: 0; border-radius: 2px; pointer-events: none;}
+.cn-pie {font: 400 .68rem 'Geist Mono', monospace; color: var(--tenue); margin-top: .55rem;
+  line-height: 1.4;}
+.cn-sal {border-color: rgba(255,107,44,.55);}
+.cn-res {flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .55rem;}
+.cn-num {font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--tinta);
+  font-size: clamp(2.2rem, 7vh, 3.6rem);}
+.cn-num small {font-size: .45em; color: var(--suave); letter-spacing: 0; margin-left: .1rem;}
+.cn-res p {font-size: .8rem; color: var(--suave); margin: 0; line-height: 1.45;}
+.cn-arq {font: 400 .68rem 'Geist Mono', monospace; color: var(--tenue); line-height: 1.6;
+  border-top: 1px solid var(--linea); padding-top: .55rem;}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1383,6 +1412,26 @@ desde fines de agosto: tiempo casi real (S-NPP, y desde noviembre también NOAA-
 <p>Los datos casi reales pueden contar <b>de menos</b>. Parte de la baja del
 último año frente al promedio puede venir de la fuente y no de menos fuego.
 La app y el bot usan estos datos porque son los únicos disponibles al momento.</p>"""),
+    "recuadro": ("Recuadro de 15 × 15", """
+<p>La CNN no mira el mapa entero. Para pronosticar una zona toma un recuadro de
+<b>15 × 15 zonas</b> centrado en ella: 1,5° de lado, unos <b>165 km</b>.</p>
+<p>Así aprende patrones locales que se repiten en toda la Patagonia: que un foco
+aislado no pesa lo mismo que un frente de fuego, que el fuego se contagia a
+las zonas vecinas y que algunos lugares se queman todos los años en la misma
+época. Como los mismos filtros se aplican en cualquier lugar, la red funciona
+también en zonas que no vio al entrenar (validación espacial).</p>
+<div class="ft-dato">3 capas por recuadro: focos del último mes · tierra · climatología<br>
+fuera de la grilla (mar, otro país) se rellena con ceros</div>"""),
+    "memoria": ("¿Y los meses anteriores?", f"""
+<p>Se probó darle a la red <b>memoria</b>: una LSTM que lee los últimos 6 meses
+de cada zona, y una CNN + LSTM que lee 6 recuadros seguidos. Ninguna superó a la
+CNN que mira solo el último mes.</p>
+<div class="ft-dato">CNN (último mes): PR-AUC 0,154<br>CNN + LSTM (6 meses): 0,145<br>
+LSTM (6 meses): 0,140</div>
+<p>La señal útil está en el <b>patrón espacial del fuego reciente</b> y en la
+<b>estacionalidad</b> (la climatología del mes); los meses anteriores no agregan
+información que la red pueda aprovechar. Agregar clima de NASA POWER tampoco
+mejoró.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -1905,27 +1954,112 @@ with st.container(key="pag_provincias"):
                           on_click=ir_a_provincia, args=(r.prov,))
 
 # ------------------------------------------------------------------ lo que mira
-with st.container(key="pag_mira"):
+LADO = 15                                  # recuadro de la CNN (zonas por lado)
+
+
+@st.cache_data
+def capas_cnn(mes: str) -> dict:
+    """Las 3 capas que entran a la CNN, en toda la grilla (para recortar).
+
+    Como en patagonia.py: focos del último mes observado, tierra y la
+    climatología del mes a pronosticar (frecuencia de foco 2012-2021).
+    """
+    forma = H["etiqueta"].shape
+    t_ult = len(H["meses"]) - 1
+    focos = np.zeros(forma, dtype=np.float32)
+    sel = H["t"] == t_ult
+    focos[H["f"][sel], H["c"][sel]] = H["n"][sel]
+    ruta = AQUI.parent / "salida" / "mascara_argentina.npz"
+    tierra = (np.load(ruta)["tierra"].astype(bool) if ruta.exists()
+              else H["etiqueta"].astype(bool))
+    mes_obj = int(mes[5:])
+    anios = np.array([int(m[:4]) for m in H["meses"]])
+    mes_t = np.array([int(m[5:]) for m in H["meses"]])
+    t_ok = np.nonzero((anios <= 2021) & (mes_t == mes_obj))[0]
+    hubo = np.isin(H["t"], t_ok)
+    clim = np.zeros(forma, dtype=np.float32)
+    np.add.at(clim, (H["f"][hubo], H["c"][hubo]), 1.0)
+    clim /= max(len(t_ok), 1)
+    return {"focos": focos, "tierra": tierra, "clim": clim,
+            "mes_focos": H["meses"][t_ult]}
+
+
+def recorte(a: np.ndarray, f: int, c: int) -> np.ndarray:
+    """Recuadro LADO x LADO centrado en (f, c); fuera de la grilla, ceros."""
+    r = LADO // 2
+    pad = np.pad(a, r)
+    return pad[f:f + LADO, c:c + LADO]
+
+
+def imagen_capa(v: np.ndarray, tierra: np.ndarray, tipo: str) -> str:
+    """Una capa del recuadro como PNG de píxeles nítidos."""
+    rgba = np.zeros(v.shape + (4,), dtype=np.uint8)
+    rgba[...] = (14, 16, 19, 255)                         # mar / fuera
+    if tipo == "tierra":
+        rgba[tierra] = (92, 98, 108, 255)
+    else:
+        rgba[tierra] = TIERRA
+        if tipo == "focos":
+            k = np.clip(np.log1p(v) / np.log1p(max(v.max(), 1)), 0, 1)
+            col = np.array([255, 107, 44])
+        else:
+            k = np.clip(v / max(v.max(), .05), 0, 1)
+            col = np.array([255, 179, 92])
+        hay = v > 0
+        base = np.array(TIERRA[:3], dtype=float)
+        mezcla = base + (col - base) * (0.35 + 0.65 * k[..., None])
+        rgba[hay, :3] = mezcla[hay].astype(np.uint8)
+    return png_url(rgba, escala=12)
+
+
+@st.fragment
+def pagina_mira() -> None:
+    """Qué entra a la CNN para una zona. Fragmento: elegir zona recalcula solo esto."""
     seccion("mira", "Lo que mira la red",
-            "Para pronosticar el mes, la red recorre la historia reciente de focos "
-            "alrededor de cada zona. Estos son los últimos seis meses observados y "
-            "el pronóstico que salió de ellos.")
-    ult6 = list(range(len(H["meses"]) - 6, len(H["meses"])))
-    mascara = H["etiqueta"]
-    cuadros = "".join(
-        f"<div class='cuadro aparece'><img src='{mapa_chico(t, H, mascara)}'>"
-        f"<div class='pie-c'>{MES_CORTO[int(H['meses'][t][5:]) - 1]} "
-        f"{H['meses'][t][:4]}<span>{num(int((H['t'] == t).sum()))} zonas con foco"
-        f"</span></div></div>" for t in ult6)
-    st.markdown(f"""<div class="tira">{cuadros}<div class="flecha">→</div>
-<div class="cuadro final aparece d2"><img src="{mapa_chico_pronostico(df, meta['mes'], mascara)}">
-<div class="pie-c">{MES_CORTO[meta['mes_num'] - 1]} {meta['anio']} · pronóstico
-<span>{num(len(alto))} zonas en riesgo alto</span></div></div></div>
-<p class="nota" style="margin-top:1rem;max-width:820px">La CNN no mira el mapa
-entero: para cada zona toma un recuadro de 15 × 15 zonas (~165 km) alrededor.
-Así aprende que un foco aislado no pesa lo mismo que un frente de fuego, y que
-algunos lugares se queman todos los años en la misma época.</p>""",
-                unsafe_allow_html=True)
+            f"Para cada zona, la CNN mira un {t('recuadro', 'recuadro de 15 × 15')} "
+            f"con tres capas y devuelve una probabilidad.")
+    cap = capas_cnn(meta["mes"])
+    opciones = list(range(min(len(zonas), 25)))
+    k = st.selectbox("Zona", opciones, key="zona_mira", label_visibility="collapsed",
+                     format_func=lambda i: f"{i + 1:02d} · {zonas.nombre.iloc[i]} · {zonas.provincia.iloc[i]}")
+    g = zonas.iloc[k]
+    celdas = alto[(alto.localidad == g.localidad) & (alto.provincia == g.provincia)]
+    centro = celdas.loc[celdas.prob.idxmax()]
+    f0, c0 = int(centro.f), int(centro.c)
+    tie = recorte(cap["tierra"].astype(np.float32), f0, c0) > 0
+    focos_r = recorte(cap["focos"], f0, c0)
+    clim_r = recorte(cap["clim"], f0, c0)
+    m_f = cap["mes_focos"]
+    mes_f = f"{MESES[int(m_f[5:]) - 1]} {m_f[:4]}"
+    tarjetas = [
+        ("llama", "Focos", mes_f, imagen_capa(focos_r, tie, "focos"),
+         f"{num(int(focos_r.sum()))} detecciones en el recuadro"),
+        ("pin", "Tierra", "fija", imagen_capa(tie.astype(np.float32), tie, "tierra"),
+         f"{num(int(tie.sum()))} de 225 zonas son tierra"),
+        ("calendario", "Climatología", f"{meta['mes_texto']} · 2012-21",
+         imagen_capa(clim_r, tie, "clim"),
+         f"fuego en {pct(float(clim_r[LADO // 2, LADO // 2]), 0)} de los {meta['mes_texto']}s (zona central)"),
+    ]
+    cuerpo = ""
+    for i, (ic, tit, sub, img, pie) in enumerate(tarjetas):
+        cuerpo += (f"<div class='cn-tar'>{cabecera(ic, tit, None, sub)}"
+                   f"<div class='cn-img'><img src='{img}' alt='{tit}'><span class='cn-centro'></span></div>"
+                   f"<div class='cn-pie'>{pie}</div></div>")
+        cuerpo += "<div class='cn-op'>+</div>" if i < 2 else "<div class='cn-op'>→</div>"
+    niv = nivel_de(float(centro.r))
+    cuerpo += (f"<div class='cn-tar cn-sal'>{cabecera('barras', 'Salida de la CNN', 'riesgo-alto', meta['mes_texto'])}"
+               f"<div class='cn-res'><div class='cn-num'>{num(float(centro.prob) * 100, 1)}<small>%</small></div>"
+               f"{chip(niv, COLOR_NIVEL[niv])}"
+               f"<p>probabilidad de al menos un foco en la zona central en {meta['mes_texto']}</p>"
+               f"<div class='cn-arq'>4 capas convolucionales · {num(meta['metricas'].get('parametros', 0))} parámetros<br>"
+               f"+ mes como seno y coseno · {t('memoria', 'sin memoria de 6 meses')}</div></div></div>")
+    st.markdown(f"<div class='cn'>{cuerpo}</div>", unsafe_allow_html=True)
+
+
+with st.container(key="pag_mira"):
+    pagina_mira()
+
+mascara = H["etiqueta"]                   # zonas analizadas (la usa la máquina del tiempo)
 
 # ------------------------------------------------------------------ máquina
 with st.container(key="pag_maquina"):
