@@ -24,7 +24,7 @@ Ese dataset es el punto de partida compartido para **tres trabajos académicos c
 | **Técnicas** | K-Means + Apriori (KNIME) | RF, XGBoost, K-Means (sklearn + xgboost) | CNN, LSTM, CNN + LSTM (Keras) vs. persistencia, climatología y XGBoost |
 | **Rol del dataset** | Entra como caja negra ya construida | Se reconstruye desde la fuente y se modela | Se rearma como cubo mensual 2012-2026 sobre grilla regular de 0,1° |
 | **Entregable** | `.knwf` + paper académico PDF | Notebooks + app Streamlit + paper IEEE | Scripts + notebook + informe + app con alertas por Telegram |
-| **Carpeta** | `knime/` + `reports/` | `notebooks/` + `app/` | `ia2/` |
+| **Carpeta** | `knime/` (informe en `knime/informe_mdbd/`) | `notebooks/` + `app/` | `ia2/` |
 
 > **Nota sobre la relación entre ambos trabajos.** La reconstrucción del dataset realizada para la materia de IA reveló dos problemas en la fuente original (ver *Hallazgos de ingeniería de datos*) que **invierten la conclusión de dominio** obtenida en el trabajo de Minería. No se trata de un error metodológico de aquel trabajo, sino de incompletitud de la descarga original de datos. Ambos trabajos se conservan en el repositorio, y la discrepancia está documentada y cuantificada en el paper de IA.
 
@@ -85,9 +85,11 @@ IA 2 pasa de describir **dónde** hay actividad a pronosticar **dónde y cuándo
 | CNN + LSTM | secuencia de 6 parches 15 × 15 | 0,145 |
 | **CNN** | **parche 15 × 15 del último mes** | **0,154** |
 
-Redes: ensamble de 3 semillas (42, 7, 2026). Con el umbral elegido en validación (recall 0,70), la CNN anticipa 7 de cada 10 zonas con fuego del test. En **validación espacial** (5 bloques de 2° × 2° que no se ven al entrenar) le gana a la climatología en los 5 y al XGBoost en 4. Agregar clima (NASA POWER) o memoria temporal (LSTM) **no mejoró**: la señal está en el patrón espacial del fuego reciente y en la estacionalidad.
+Redes: ensamble de 3 semillas (42, 7, 2026). Con el umbral elegido en validación (recall 0,70), la CNN anticipa 7 de cada 10 zonas con fuego del test. En **validación espacial** (el mapa se divide en bloques de 2° × 2° repartidos en 5 grupos; se entrena sin un grupo y se mide en él, cinco veces) le gana a la climatología en los 5 grupos y al XGBoost en 4. Agregar clima (NASA POWER) o memoria temporal (LSTM) **no mejoró**: la señal está en el patrón espacial del fuego reciente y en la estacionalidad.
 
 **En producción:** la CNN genera el mapa de riesgo del mes (se recalcula solo el día 3 de cada mes con GitHub Actions) y un bot de Telegram cruza cada hora los focos nuevos de FIRMS con ese mapa: 🔴 alarma si el foco cae en zona de riesgo alto, 🟠 aviso si no. La app, el bot y la actualización corren desde este repo: los workflows están en `.github/workflows/ia2-*.yml` y trabajan sobre la carpeta `ia2/`.
+
+**La app** (`ia2/app/app.py`) se recorre como una presentación de 12 páginas de pantalla completa con un índice lateral: pronóstico del mes, mapa de riesgo, tu localidad, estacionalidad, la serie 2012-2026, provincias, lo que mira la red, máquina del tiempo (pronóstico contra realidad en 2024-2026), alertas en vivo, el hilo de las tres materias, cómo funciona y límites. Las palabras subrayadas con puntos abren una explicación a fondo.
 
 ---
 
@@ -134,8 +136,6 @@ PatagonIA/
 │   ├── viz.py                        ← visualización
 │   └── modelos.py                    ← definición y evaluación de modelos
 │
-├── model_context/                    ← documentación del proyecto y consignas
-├── reports/                          ← informes PDF de ambas materias
 ├── requirements.txt
 ├── .gitignore
 └── README.md
