@@ -546,7 +546,13 @@ div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdownContainer"
   letter-spacing: -.02em;}
 .pk-datos span {font-size: .68rem; color: var(--tenue);}
 
-/* 06 provincias: tarjetas clicables */
+/* 06 provincias: tarjetas clicables, mismo espacio entre filas y columnas */
+div.st-key-pag_provincias {gap: 14px !important;}
+div.st-key-pag_provincias > div:first-child {margin-bottom: 14px;}
+div[class*="st-key-pv_"] [data-testid="stMarkdown"], div[class*="st-key-pv_"] [data-testid="stMarkdownContainer"],
+div[class*="st-key-pv_"] [data-testid="stElementContainer"] {margin-bottom: 0 !important;}
+div[class*="st-key-pv_"] .pv {margin: 0;}
+.st-key-pag_provincias [data-testid="stHorizontalBlock"] {gap: 14px !important;}
 div[class*="st-key-pv_"] {position: relative; gap: 0 !important;}
 div[class*="st-key-pv_"] [data-testid="stElementContainer"]:has(button) {position: absolute;
   inset: 0; z-index: 2; margin: 0 !important;}
@@ -555,7 +561,7 @@ div[class*="st-key-pv_"] button {width: 100% !important; height: 100% !important
 div[class*="st-key-pv_"] button {opacity: 0; cursor: pointer;}
 .pv {background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
   padding: clamp(.7rem, 1.8vh, 1.1rem) 1.1rem; box-sizing: border-box;
-  height: clamp(150px, calc((100vh - 13.5rem) / 2), 270px); display: flex;
+  height: clamp(150px, calc((100vh - 15rem) / 2), 200px); display: flex;
   flex-direction: column; transition: border-color .15s, transform .15s;}
 div[class*="st-key-pv_"]:hover .pv {border-color: rgba(255,107,44,.6);}
 div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
@@ -567,11 +573,11 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
   background: rgba(255,255,255,.07); color: var(--suave); white-space: nowrap;}
 .pv.top .pv-pill {background: rgba(11,12,14,.14); color: #0B0C0E;}
 .pv-n {font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--tinta);
-  font-size: clamp(1.7rem, 5.4vh, 2.8rem); margin: auto 0 .2rem;}
+  font-size: clamp(1.7rem, 5.4vh, 2.8rem); margin: clamp(.4rem, 1.4vh, .8rem) 0 0;}
 .pv-n small {font-size: .76rem; letter-spacing: 0; font-weight: 500; color: var(--tenue);
   margin-left: .45rem;}
 .pv.top .pv-n small {color: rgba(11,12,14,.65);}
-.pv-cmp {display: flex; flex-direction: column; gap: .22rem; margin-top: .35rem;}
+.pv-cmp {display: flex; flex-direction: column; gap: .3rem; margin-top: auto;}
 .pv-f {display: grid; grid-template-columns: 5.6rem 1fr 2.2rem; align-items: center; gap: .5rem;}
 .pv-f span {font: 400 .64rem 'Geist Mono', monospace; color: var(--tenue);}
 .pv-f div {height: 5px; background: rgba(255,255,255,.06); border-radius: 3px; overflow: hidden;}
