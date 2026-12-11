@@ -347,12 +347,12 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
   height: auto !important; min-height: 0 !important; flex: 0 0 auto !important;}
 .st-key-caja_mapa [data-testid="stFullScreenFrame"],
 .st-key-caja_mapa [data-testid="stDeckGlJsonChart"],
-.st-key-caja_mapa [data-testid="stDeckGlJsonChart"] > div {
+.st-key-caja_mapa [data-testid="stDeckGlJsonChart"] > div:not(.zoom-mapa) {
   height: clamp(260px, calc(100vh - 11rem), 700px) !important;
   min-height: 0 !important; max-height: none !important;}
 .st-key-caja_maquina [data-testid="stFullScreenFrame"],
 .st-key-caja_maquina [data-testid="stDeckGlJsonChart"],
-.st-key-caja_maquina [data-testid="stDeckGlJsonChart"] > div {
+.st-key-caja_maquina [data-testid="stDeckGlJsonChart"] > div:not(.zoom-mapa) {
   height: clamp(240px, calc(100vh - 17.5rem), 600px) !important;
   min-height: 0 !important; max-height: none !important;}
 .zonas {max-height: clamp(110px, calc(100vh - 25.5rem), 560px) !important;}
@@ -410,6 +410,16 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
 #riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: translate(0, -50%);}
 #riel a.activo span {color: var(--fuego);}
 
+/* ---------- zoom propio de los mapas ---------- */
+.mapboxgl-ctrl-group, .maplibregl-ctrl-group {display: none !important;}
+.zoom-mapa {position: absolute; top: .7rem; right: .7rem; z-index: 5;
+  display: flex; flex-direction: column; border-radius: 6px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(18,20,24,.92);}
+.zoom-mapa button {width: 30px; height: 30px; border: 0; background: transparent;
+  color: #ECEAE6; font: 500 1rem 'Geist Mono', monospace; cursor: pointer;}
+.zoom-mapa button + button {border-top: 1px solid rgba(255,255,255,.1);}
+.zoom-mapa button:hover {background: rgba(255,107,44,.15); color: #FFB35C;}
+
 /* ---------- lista de zonas (selector con estilo de lista) ---------- */
 .st-key-pag_mapa [data-testid="stColumn"]:last-child [data-testid="stVerticalBlock"] {gap: 1rem;}
 .leyenda .marcas {margin-top: .45rem;}
@@ -427,7 +437,8 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
 .sombra-lista.oculta {opacity: 0;}
 .leyenda .umbral {position: absolute; top: -3px; bottom: -3px; width: 2px;
                   background: #ECEAE6; border-radius: 1px; transform: translateX(-1px);}
-.st-key-lista_zonas {max-height: clamp(150px, calc(100vh - 17rem), 640px);
+.st-key-lista_zonas {overscroll-behavior: contain;
+  max-height: clamp(150px, calc(100vh - 17rem), 640px);
   overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2A2E35 transparent;}
 .st-key-lista_zonas [role="radiogroup"] {gap: 0 !important; flex-direction: column;
   flex-wrap: nowrap;}
@@ -986,14 +997,22 @@ def pagina_mapa() -> None:
                           get_line_color=[11, 12, 14, 255], stroked=True,
                           line_width_min_pixels=1.5, pickable=True)]
         # Números del ranking sobre el mapa, en el centro de cada grupo.
-        marcas = pd.DataFrame({"lat": vista.lat.head(10), "lon": vista.lon.head(10),
-                               "k": [f"{k + 1:02d}" for k in range(min(len(vista), 10))],
-                               "titulo": vista.nombre.head(10) + " · " + vista.provincia.head(10),
+        # Con toda la Patagonia, del 1 al 10; con zoom sobre una zona, todos
+        # los números que caen en la vista (también del 11 en adelante).
+        numerada = vista.assign(k=[f"{k + 1:02d}" for k in range(len(vista))])
+        if elegida is None:
+            en_vista = numerada.head(10)
+        else:
+            en_vista = numerada[(numerada.lat - elegida.lat).abs().lt(2.0)
+                                & (numerada.lon - elegida.lon).abs().lt(4.5)]
+        marcas = pd.DataFrame({"lat": en_vista.lat, "lon": en_vista.lon,
+                               "k": en_vista.k,
+                               "titulo": en_vista.k + " · " + en_vista.nombre + " · " + en_vista.provincia,
                                "detalle": [
                                    ("" if r.km < 15 else
                                     f"A ~{r.km:.0f} km al {r.rumbo} de {corto(r.localidad)} · ")
                                    + f"{num(r.celdas)} zonas en riesgo alto · máximo {pct(r.maximo, 0)}"
-                                   for r in vista.head(10).itertuples()]})
+                                   for r in en_vista.itertuples()]})
         capas += [
             pdk.Layer("ScatterplotLayer", data=marcas, get_position="[lon, lat]",
                       get_radius=1, radius_min_pixels=10, radius_max_pixels=10,
@@ -1761,10 +1780,10 @@ componentes.html("""
   const nativo = (sc, dir, objetivo) => {
     for (let n = objetivo; n && n !== sc; n = n.parentElement) {
       if (n.matches && n.matches('[data-testid="stDeckGlJsonChart"], [data-testid="stDataFrame"], .vega-embed')) return true;
+      // Algo con scroll propio (lista de zonas, tablas): la rueda es suya,
+      // aunque esté en el principio o el final. No cambia de página.
       const st = P.getComputedStyle(n);
-      if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 2) {
-        if (dir > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
-      }
+      if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 2) return true;
     }
     const caja = pagina(presentes[actual(sc)][0]).getBoundingClientRect();
     const vista = sc === D.scrollingElement ? {top: 0, bottom: P.innerHeight} : sc.getBoundingClientRect();
@@ -1852,9 +1871,28 @@ componentes.html("""
     if (!lista.dataset.flecha) { lista.dataset.flecha = "1"; lista.addEventListener("scroll", ver, {passive: true}); }
     ver();
   };
-  flechaLista(); setTimeout(flechaLista, 800);
+  // Zoom propio: un clic manda a deck.gl el mismo gesto que la rueda, en el
+  // centro del mapa (deck.gl maneja la vista e ignora los botones del mapa base).
+  const zoomMapas = () => {
+    D.querySelectorAll('[data-testid="stDeckGlJsonChart"]').forEach(m => {
+      if (m.querySelector(".zoom-mapa")) return;
+      const z = D.createElement("div"); z.className = "zoom-mapa";
+      z.innerHTML = '<button aria-label="Acercar">+</button><button aria-label="Alejar">−</button>';
+      m.style.position = "relative"; m.appendChild(z);
+      z.querySelectorAll("button").forEach((bt, i) => bt.addEventListener("click", e => {
+        e.preventDefault(); e.stopPropagation();
+        const lienzo = m.querySelector("canvas"); if (!lienzo) return;
+        const r = lienzo.getBoundingClientRect();
+        lienzo.dispatchEvent(new P.WheelEvent("wheel", {deltaY: i ? 180 : -180, deltaMode: 0,
+          clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+          bubbles: true, cancelable: true}));
+      }));
+    });
+  };
+  const alCambiar = () => { flechaLista(); zoomMapas(); };
+  flechaLista(); zoomMapas(); setTimeout(alCambiar, 800);
   if (P.__obsLista) P.__obsLista.disconnect();
-  P.__obsLista = new P.MutationObserver(() => { clearTimeout(P.__tObs); P.__tObs = setTimeout(flechaLista, 250); });
+  P.__obsLista = new P.MutationObserver(() => { clearTimeout(P.__tObs); P.__tObs = setTimeout(alCambiar, 250); });
   P.__obsLista.observe(D.querySelector('[data-testid="stMain"]') || D.body, {childList: true, subtree: true});
 })();
 </script>
