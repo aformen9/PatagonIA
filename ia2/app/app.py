@@ -168,7 +168,7 @@ code {font-family: var(--mono) !important; background: var(--panel2) !important;
 .cifra .t {color: var(--suave); font-size: .8rem; margin-top: .5rem; line-height: 1.4;}
 
 /* ---------- secciones ---------- */
-.sec {padding-top: 5.2rem; scroll-margin-top: 4.5rem;}
+.sec {padding-top: 5.2rem;}
 .sec-et {display: flex; align-items: center; gap: .8rem;
          font: 500 .72rem var(--mono); letter-spacing: .12em;
          text-transform: uppercase; color: var(--tenue);}
@@ -401,7 +401,7 @@ def chip(texto: str, color: str) -> str:
 
 def seccion(n: str, ancla: str, etiqueta: str, titulo: str, sub: str) -> None:
     """Encabezado de sección: rótulo monoespaciado, título y bajada."""
-    st.markdown(f"<div class='sec aparece' id='{ancla}'><div class='sec-et'>"
+    st.markdown(f"<div class='sec aparece'><div class='sec-et' id='{ancla}'>"
                 f"<b>{n}</b>{etiqueta}</div><h2>{titulo}</h2>"
                 f"<p class='sub'>{sub}</p></div>", unsafe_allow_html=True)
 
@@ -692,7 +692,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ mapa
-st.markdown("<div id='mapa' style='scroll-margin-top:4.5rem;height:2.2rem'></div>",
+st.markdown("<div style='height:2.2rem'></div><div id='mapa'></div>",
             unsafe_allow_html=True)
 col_mapa, col_lado = st.columns([2.55, 1], gap="large")
 with col_lado:
@@ -1426,17 +1426,41 @@ componentes.html("""
     }
     return D.scrollingElement;
   };
-  riel.querySelectorAll("a").forEach(a => a.addEventListener("click", e => {
+  // Todas las secciones caen en el mismo lugar: su rótulo a OFF px del borde.
+  const OFF = 28;
+  const destino = (sc, k) => {
+    if (k === 0) return 0;
+    const el = D.getElementById(presentes[k][0]);
+    const base = sc === D.scrollingElement ? 0 : sc.getBoundingClientRect().top;
+    return el.getBoundingClientRect().top - base + sc.scrollTop - OFF;
+  };
+  // Imán suave: al soltar el scroll con el comienzo de una sección a menos de
+  // IMAN px de su lugar, se acomoda; en el resto de la página no hace nada.
+  const IMAN = 110;
+  let navegando = false, soltar;
+  const acomodar = () => {
+    if (navegando) return;
+    const sc = desplazable();
+    let mejor = null;
+    presentes.forEach((_, k) => {
+      const d = destino(sc, k) - sc.scrollTop;
+      if (Math.abs(d) < IMAN && (mejor === null || Math.abs(d) < Math.abs(mejor))) mejor = d;
+    });
+    if (mejor !== null && Math.abs(mejor) > 2)
+      sc.scrollTo({top: sc.scrollTop + mejor, behavior: "smooth"});
+  };
+  riel.querySelectorAll("a").forEach((a, k) => a.addEventListener("click", e => {
     e.preventDefault();
-    D.getElementById(a.dataset.id)?.scrollIntoView({behavior: "smooth", block: "start"});
+    const sc = desplazable();
+    navegando = true; setTimeout(() => { navegando = false; }, 1200);
+    sc.scrollTo({top: Math.max(destino(sc, k), 0), behavior: "smooth"});
   }));
   let quieto;
   const actualizar = () => {
-    const sc = desplazable(), lim = P.innerHeight * 0.38;
+    const sc = desplazable();
     let activo = 0;
     presentes.forEach(([id], k) => {
-      const el = D.getElementById(id);
-      if (el && el.getBoundingClientRect().top < lim) activo = k;
+      if (k && destino(sc, k) <= sc.scrollTop + P.innerHeight * 0.3) activo = k;
     });
     riel.querySelectorAll("a").forEach((a, k) => {
       a.classList.toggle("activo", k === activo);
@@ -1451,6 +1475,8 @@ componentes.html("""
     riel.classList.add("moviendo");
     clearTimeout(quieto);
     quieto = setTimeout(() => riel.classList.remove("moviendo"), 1400);
+    clearTimeout(soltar);
+    soltar = setTimeout(acomodar, 180);
     P.requestAnimationFrame(actualizar);
   };
   if (P.__rielMover) D.removeEventListener("scroll", P.__rielMover, true);
