@@ -398,9 +398,44 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
               transition: opacity .2s, transform .2s, color .2s;}
 #riel a span em {font-style: normal; color: var(--tenue); margin-right: .45rem;}
 #riel:hover a span {opacity: 1; transform: translate(0, -50%); pointer-events: auto;}
+/* abierto, una zona invisible cubre todo el panel (puntos + títulos) para
+   que no se cierre al cruzar los huecos; cerrado, no ocupa nada */
+#riel::before {content: ""; position: absolute; top: -.6rem; bottom: -.6rem;
+               right: 0; width: 15.5rem; pointer-events: none;}
+#riel:hover::before {pointer-events: auto;}
+#riel a {z-index: 1;}
+#riel.elegido a span {opacity: 0 !important; pointer-events: none !important;}
+#riel.elegido::before {pointer-events: none !important;}
 #riel a:hover span {color: var(--tinta);}
 #riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: translate(0, -50%);}
 #riel a.activo span {color: var(--fuego);}
+
+/* ---------- términos explicados (subrayado de puntos + ficha lateral) ---------- */
+.termino {border-bottom: 1px dotted rgba(236,234,230,.45); cursor: pointer;
+          transition: color .15s, border-color .15s; outline: none;}
+.termino:hover, .termino:focus-visible, .termino.activo {color: var(--brasa);
+          border-bottom-color: var(--brasa);}
+#ficha-termino {position: fixed; top: 0; right: 0; bottom: 0; z-index: 999999;
+  width: min(440px, 92vw); background: #121418; border-left: 1px solid rgba(255,255,255,.14);
+  box-shadow: -24px 0 60px -20px rgba(0,0,0,.8); padding: 2.2rem 2rem 2rem;
+  overflow-y: auto; transform: translateX(105%); visibility: hidden;
+  transition: transform .28s cubic-bezier(.2,.7,.2,1), visibility 0s .28s;
+  font-family: 'Geist', system-ui, sans-serif; color: #ECEAE6;}
+#ficha-termino.abierta {transform: none; visibility: visible;
+  transition: transform .28s cubic-bezier(.2,.7,.2,1);}
+#ficha-termino .ft-rotulo {font: 500 .7rem 'Geist Mono', monospace; letter-spacing: .12em;
+  text-transform: uppercase; color: #FF6B2C;}
+#ficha-termino h3 {font-size: 1.35rem; font-weight: 600; letter-spacing: -.02em;
+  margin: .6rem 0 1rem; color: #ECEAE6;}
+#ficha-termino .ft-cuerpo p {color: #9298A2; font-size: .92rem; line-height: 1.65;
+  margin: 0 0 .9rem;}
+#ficha-termino .ft-cuerpo b {color: #ECEAE6; font-weight: 500;}
+#ficha-termino .ft-dato {font: 500 .86rem/1.6 'Geist Mono', monospace; color: #ECEAE6;
+  border-left: 2px solid #FF6B2C; padding: .2rem 0 .2rem .8rem; margin: 0 0 1rem;}
+#ficha-termino .ft-cerrar {position: absolute; top: 1rem; right: 1rem; width: 2rem;
+  height: 2rem; border-radius: 4px; border: 1px solid rgba(255,255,255,.14);
+  background: transparent; color: #9298A2; font-size: 1.1rem; cursor: pointer;}
+#ficha-termino .ft-cerrar:hover {color: #ECEAE6; border-color: rgba(255,255,255,.3);}
 
 /* ---------- widgets de Streamlit ---------- */
 [data-testid="stHeaderActionElements"], .stMarkdown h1 a, .stMarkdown h2 a {display: none !important;}
@@ -456,6 +491,11 @@ def rumbo(dlat: float, dlon: float, lat: float) -> str:
 def en_franja(lat: float, lon: float) -> bool:
     """¿Cae en la franja excluida por el filtro de flaring (como en IA 1)?"""
     return lat > FLARING[0][1] and lon > FLARING[0][0]
+
+
+def t(clave: str, texto: str) -> str:
+    """Palabra con subrayado de puntos; al hacer clic abre su explicación."""
+    return f"<span class='termino' data-t='{clave}' tabindex='0'>{texto}</span>"
 
 
 def chip(texto: str, color: str) -> str:
@@ -718,6 +758,66 @@ zonas["nombre"] = [f"{r.rumbo.capitalize()} de {corto(r.localidad)}" if r.exclui
 top3 = [f"el {r.rumbo} de <em>{corto(r.localidad)}</em>" if r.excluida
         else f"<em>{corto(r.localidad)}</em>" for r in zonas.head(3).itertuples()]
 
+# ------------------------------------------------------------------ glosario
+# Explicaciones a fondo de los términos subrayados: (título, html).
+_prec = met.get("precision", 0)
+GLOSARIO = {
+    "esperadas": ("Zonas con foco esperadas", f"""
+<p>Para cada una de las {num(len(df))} zonas el modelo da una probabilidad de
+que haya <b>al menos un foco</b> en el mes. Sumando esas probabilidades se
+obtiene cuántas zonas se espera que tengan fuego: es el valor esperado de una
+suma de eventos sí/no.</p>
+<div class="ft-dato">{meta['mes_texto']} {meta['anio']}: {num(esperadas)} zonas esperadas<br>
+promedio de {meta['mes_texto']} 2012-2025: {num(prom_mes)}<br>
+máximo: {num(max_mes.zonas)} ({int(max_mes.anio)})</div>
+<p>No dice <b>cuáles</b> zonas van a tener fuego, sino cuántas en total. Sirve
+para comparar el mes con la historia: este {meta['mes_texto']} viene
+{'por debajo' if esperadas < prom_mes else 'por encima'} de lo habitual.</p>"""),
+    "riesgo-alto": ("Riesgo alto", f"""
+<p>Una zona está en riesgo alto cuando su probabilidad de foco supera el
+<b>umbral de {pct(meta['umbral'], 2)}</b>. Parece bajo, pero en un mes
+cualquiera solo el {pct(met.get('tasa_pos', 0), 1)} de las zonas tiene fuego:
+una zona en riesgo alto tiene unas {num(meta['umbral'] / max(met.get('tasa_pos', 1), 1e-9))}
+veces la probabilidad promedio.</p>
+<p>El umbral se eligió en <b>validación (2022-2023)</b>, no en la prueba, para
+que el modelo marque <b>7 de cada 10</b> zonas que después tuvieron fuego. Es
+una decisión de dominio: se prefiere una falsa alarma a un foco no
+anticipado.</p>
+<div class="ft-dato">costo: precisión {pct(_prec, 0)} → de cada {num(1 / max(_prec, 1e-9))}
+zonas marcadas, ~1 tiene fuego</div>"""),
+    "anticipadas": ("Zonas anticipadas (recall)", f"""
+<p>De todas las zonas-mes de <b>2024-2026</b> que tuvieron al menos un foco, el
+<b>{pct(met.get('recall', 0), 0)}</b> estaba marcada en riesgo alto en el
+pronóstico de ese mes. Es el <b>recall</b> o sensibilidad del modelo.</p>
+<p>Se mide en el período de <b>prueba</b>: 35 meses que el modelo no vio al
+entrenar ni al elegir el umbral. Por eso es una estimación honesta de cómo
+funciona con datos nuevos.</p>
+<div class="ft-dato">recall = zonas con fuego marcadas / zonas con fuego</div>"""),
+    "pr-auc": ("PR-AUC", f"""
+<p>Solo el <b>{pct(met.get('tasa_pos', 0), 2)}</b> de las zonas-mes tiene
+fuego. Un modelo que dijera siempre "no hay fuego" acertaría el 99,5 % de las
+veces: la exactitud (<i>accuracy</i>) no sirve para medir nada acá.</p>
+<p>La <b>PR-AUC</b> es el área bajo la curva de precisión contra recall al
+mover el umbral. Resume qué tan bien el modelo ordena las zonas de más a menos
+riesgo, mirando solo a los positivos. Su valor para un modelo al azar es igual
+a la tasa de positivos.</p>
+<div class="ft-dato">azar: {num(met.get('tasa_pos', 0), 3)} · CNN: {num(met.get('pr_auc', 0), 3)} → {num(veces_azar)}× el azar<br>
+ROC-AUC: {num(met.get('roc_auc', 0), 2)} (optimista con clases tan desbalanceadas)</div>"""),
+    "cubo": ("El cubo de datos de IA 2", f"""
+<p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
+datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
+0,1° (~11 km) sobre la Patagonia argentina, por <b>{num(len(H['meses']))}
+meses</b>, de enero de 2012 a {MESES[int(H['meses'][-1][5:]) - 1]} de
+{H['meses'][-1][:4]}. Cada casilla vale 1 si hubo al menos un foco VIIRS ese
+mes en esa zona.</p>
+<p>La grilla regular es lo que permite usar una <b>red convolucional</b>: el
+mapa de cada mes es una imagen.</p>
+<p>Se divide <b>por tiempo</b>, nunca al azar, para no usar el futuro para
+predecir el pasado:</p>
+<div class="ft-dato">entrenamiento 2012-2021<br>validación 2022-2023 (elegir modelo y umbral)<br>
+prueba 2024-2026 (medir una sola vez)</div>"""),
+}
+
 # ------------------------------------------------------------------ portada
 with st.container(key="pag_inicio"):
     st.markdown(f"""
@@ -744,7 +844,7 @@ with st.container(key="pag_inicio"):
     al <b>911</b>.</span></div>
   </div>
   <div class="comparar aparece d2">
-    <div class="rotulo">Zonas con focos en {meta['mes_texto']}</div>
+    <div class="rotulo">Zonas con foco {t('esperadas', 'esperadas')} en {meta['mes_texto']}</div>
     <div class="fila-barra"><span>Pronóstico {meta['anio']}</span>
       <div class="b"><span style="width:{esperadas / ancho_max * 100:.0f}%;background:{FUEGO}"></span></div>
       <span class="v">{num(esperadas)}</span></div>
@@ -754,24 +854,18 @@ with st.container(key="pag_inicio"):
     <div class="fila-barra"><span>Máximo ({int(max_mes.anio)})</span>
       <div class="b"><span style="width:{max_mes.zonas / ancho_max * 100:.0f}%;background:{NEUTRO}"></span></div>
       <span class="v">{num(max_mes.zonas)}</span></div>
-    <p>El modelo espera unas {num(esperadas)} zonas con al menos un foco,
-    {'por debajo' if esperadas < prom_mes else 'por encima'} de lo habitual
-    para {meta['mes_texto']}: es la suma de las probabilidades de las
-    {num(len(df))} zonas analizadas.</p>
   </div>
 </div>
 <div class="cifras aparece d3">
   <div class="cifra"><div class="n">{num(len(alto))}</div>
-    <div class="t">zonas en riesgo alto este mes, el {pct(len(alto) / len(df), 0)}
-    del territorio analizado</div></div>
+    <div class="t">zonas en {t('riesgo-alto', 'riesgo alto')} este mes</div></div>
   <div class="cifra"><div class="n">{num(met.get('recall', 0) * 100)}<small>%</small></div>
-    <div class="t">de las zonas con fuego en 2024-2026 estaban marcadas en riesgo
-    alto el mes anterior</div></div>
+    <div class="t">de las zonas con fuego en 2024-2026,
+    {t('anticipadas', 'anticipadas')}</div></div>
   <div class="cifra"><div class="n">{num(veces_azar)}<small>×</small></div>
-    <div class="t">mejor que el azar para ordenar las zonas por riesgo
-    (PR-AUC {num(met.get('pr_auc', 0), 2)})</div></div>
-  <div class="cifra"><div class="n">{num(serie.focos.sum())}</div>
-    <div class="t">detecciones satelitales 2012-2026 detrás del modelo</div></div>
+    <div class="t">mejor que el azar según la {t('pr-auc', 'PR-AUC')}</div></div>
+  <div class="cifra"><div class="n">{num(len(df))}<small>×</small>{num(len(H['meses']))}</div>
+    <div class="t">zonas × meses en el {t('cubo', 'cubo de datos')}</div></div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -1522,6 +1616,7 @@ componentes.html("""
 (() => {
   const P = window.parent, D = P.document;
   const SECS = %s;
+  const GLOS = %s;
   let riel = D.getElementById("riel");
   if (!riel) { riel = D.createElement("nav"); riel.id = "riel"; D.body.appendChild(riel); }
   const presentes = SECS.filter(([id]) => D.getElementById(id));
@@ -1548,9 +1643,48 @@ componentes.html("""
   };
   riel.querySelectorAll("a").forEach((a, k) => a.addEventListener("click", e => {
     e.preventDefault();
+    riel.classList.add("elegido");   // se cierra al elegir...
     const sc = desplazable();
     sc.scrollTo({top: Math.max(destino(sc, k), 0), behavior: "smooth"});
   }));
+  riel.addEventListener("mouseleave", () => riel.classList.remove("elegido"));  // ...y se reinicia al salir
+
+  // Términos: clic en una palabra subrayada abre su explicación al costado.
+  P.__glosario = GLOS;
+  let ficha = D.getElementById("ficha-termino");
+  if (!ficha) {
+    ficha = D.createElement("aside"); ficha.id = "ficha-termino";
+    ficha.innerHTML = '<button class="ft-cerrar" aria-label="Cerrar">×</button>' +
+      '<div class="ft-rotulo">Explicación</div><h3></h3><div class="ft-cuerpo"></div>';
+    D.body.appendChild(ficha);
+  }
+  const cerrarFicha = () => {
+    D.getElementById("ficha-termino").classList.remove("abierta");
+    D.querySelectorAll(".termino.activo").forEach(x => x.classList.remove("activo"));
+  };
+  if (P.__terminoClic) D.removeEventListener("click", P.__terminoClic, true);
+  if (P.__terminoTecla) D.removeEventListener("keydown", P.__terminoTecla, true);
+  P.__terminoClic = e => {
+    const tt = e.target.closest && e.target.closest(".termino");
+    if (tt) {
+      const g = P.__glosario[tt.dataset.t]; if (!g) return;
+      const f = D.getElementById("ficha-termino");
+      f.querySelector("h3").textContent = g[0];
+      f.querySelector(".ft-cuerpo").innerHTML = g[1];
+      f.scrollTop = 0; f.classList.add("abierta");
+      D.querySelectorAll(".termino.activo").forEach(x => x.classList.remove("activo"));
+      tt.classList.add("activo"); e.preventDefault(); return;
+    }
+    if (e.target.closest && (e.target.closest(".ft-cerrar") || !e.target.closest("#ficha-termino"))) cerrarFicha();
+  };
+  P.__terminoTecla = e => {
+    if (e.key === "Escape") cerrarFicha();
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("termino")) {
+      e.preventDefault(); e.stopImmediatePropagation(); e.target.click();
+    }
+  };
+  D.addEventListener("click", P.__terminoClic, true);
+  D.addEventListener("keydown", P.__terminoTecla, true);
   // Paginación: cada gesto de rueda o tecla pasa exactamente una página.
   // No se intercepta si el gesto es para algo de adentro (mapa con zoom,
   // listas con scroll propio) o si la página es más alta que la pantalla y
@@ -1584,6 +1718,7 @@ componentes.html("""
   const sinPaginas = () => P.matchMedia("(max-width: 1000px), (max-height: 540px)").matches;
   const rueda = e => {
     if (sinPaginas()) return;
+    if (e.target.closest && e.target.closest("#ficha-termino")) return;
     if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 2) return;
     const sc = desplazable(), dir = e.deltaY > 0 ? 1 : -1;
     if (!ocupado && nativo(sc, dir, e.target)) return;
@@ -1636,4 +1771,5 @@ componentes.html("""
   actualizar(); setTimeout(actualizar, 600);
 })();
 </script>
-""" % json.dumps(SECCIONES, ensure_ascii=False), height=0)
+""" % (json.dumps(SECCIONES, ensure_ascii=False),
+       json.dumps(GLOSARIO, ensure_ascii=False)), height=0)
