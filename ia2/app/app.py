@@ -360,7 +360,7 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .st-key-caja_maquina [data-testid="stFullScreenFrame"],
 .st-key-caja_maquina [data-testid="stDeckGlJsonChart"],
 .st-key-caja_maquina [data-testid="stDeckGlJsonChart"] > div:not(.zoom-mapa) {
-  height: clamp(220px, calc(100vh - 22.5rem), 600px) !important;
+  height: clamp(200px, calc(100vh - 24.5rem), 580px) !important;
   min-height: 0 !important; max-height: none !important;}
 .zonas {max-height: clamp(110px, calc(100vh - 25.5rem), 560px) !important;}
 .pasos li {margin-bottom: .5rem;}
@@ -625,10 +625,12 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
 /* 08 máquina del tiempo */
 .st-key-card_maq {background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
   padding: 1rem 1.1rem .9rem; box-sizing: border-box;
-  height: clamp(220px, calc(100vh - 22.5rem), 600px) !important; flex: none !important;}
-.mq {display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem;}
+  height: clamp(200px, calc(100vh - 24.5rem), 580px) !important; flex: none !important;}
+.mq {display: flex; flex-direction: column; gap: clamp(.3rem, 1vh, .55rem); margin-top: clamp(.2rem, 1vh, .6rem);}
+.mq-filas div {font-size: clamp(.72rem, 1.9vh, .8rem) !important;}
+.mq-filas {gap: clamp(.12rem, .6vh, .3rem) !important;}
 .mq-n {font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--tinta);
-  font-size: clamp(2.2rem, 7vh, 3.6rem);}
+  font-size: clamp(1.9rem, 6.2vh, 3.6rem);}
 .mq-n small {font-size: .45em; color: var(--suave); letter-spacing: 0; margin-left: .1rem;}
 .mq-d {font-size: .8rem; color: var(--suave); margin-top: -.2rem;}
 .mq-filas {border-top: 1px solid var(--linea); padding-top: .4rem; display: flex;
@@ -645,23 +647,25 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
   background: linear-gradient(90deg, #C4341C, #FF6B2C, #FFB35C);}
 .mq-ley i.pt {width: 8px; height: 8px; border-radius: 50%; background: #4CC9F0;}
 /* barras clicables: un radio por mes dibujado como barra */
-.st-key-barras_maq {height: clamp(60px, 11vh, 110px);}
+.st-key-barras_maq {height: clamp(78px, 14vh, 140px); margin-top: .2rem;}
 .st-key-barras_maq [data-testid="stElementContainer"], .st-key-barras_maq [data-testid="stRadio"],
 .st-key-barras_maq [data-testid="stRadio"] > div {width: 100% !important; height: 100%;}
 .st-key-barras_maq [role="radiogroup"] {position: relative; display: flex !important;
-  flex-wrap: nowrap !important; gap: 3px !important; height: clamp(60px, 11vh, 110px) !important;
-  align-items: stretch !important;
+  flex-wrap: nowrap !important; gap: 3px !important; height: clamp(78px, 14vh, 140px) !important;
+  align-items: stretch !important; padding-top: 1.3rem !important; box-sizing: border-box !important;
+  overflow: visible;
   border-bottom: 1px solid #2A2E35;}
-.st-key-barras_maq [role="radiogroup"]::before {content: ""; position: absolute; left: -4.2rem; right: 0;
+.st-key-barras_maq [role="radiogroup"]::before {content: ""; position: absolute; left: 0; right: 0;
   border-top: 1px dashed #5C626C; pointer-events: none; z-index: 2;}
-.st-key-barras_maq [role="radiogroup"]::after {position: absolute; left: -4.2rem; transform: translateY(50%);
+/* "prom 70 %" arriba de la línea, a la izquierda, adentro del gráfico */
+.st-key-barras_maq [role="radiogroup"]::after {position: absolute; left: 0; transform: translateY(-4px);
   background: #2A2E35; color: #ECEAE6; font: 500 .64rem 'Geist Mono', monospace;
   padding: .16rem .4rem; border-radius: 4px; pointer-events: none; z-index: 3; white-space: nowrap;}
 .st-key-barras_maq label[data-testid="stRadioOption"]::before {position: absolute; left: 50%;
   transform: translateX(-50%); font: 600 .72rem 'Geist Mono', monospace; color: #FFB35C;
   white-space: nowrap; z-index: 3; pointer-events: none;}
-.st-key-barras_maq {padding-left: 4.2rem; box-sizing: border-box;}
-.mq-tit {display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-top: .2rem;}
+.st-key-barras_maq {box-sizing: border-box;}
+.mq-tit {display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-top: 1rem;}
 .mq-tit b {font-size: .86rem; font-weight: 600; color: var(--tinta);}
 .mq-tit span {font: 400 .68rem 'Geist Mono', monospace; color: var(--tenue);}
 .st-key-barras_maq [role="radiogroup"] > div {flex: 1 1 0 !important; min-width: 0; height: 100% !important;
@@ -674,7 +678,7 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
   transition: background .15s;}
 .st-key-barras_maq label[data-testid="stRadioOption"]:hover::after {background: #6B7280;}
 .st-key-barras_maq [role="radiogroup"] > div:has(input:checked) label::after {background: #FF6B2C;}
-.mq-eje {display: flex; gap: 3px; margin: -.35rem 0 0 4.2rem;}
+.mq-eje {display: flex; gap: 3px; margin: -.35rem 0 0 0;}
 .mq-eje span {flex: 1 1 0; min-width: 0; text-align: center; font: 400 .62rem 'Geist Mono', monospace;
   color: var(--tenue); padding: .1rem 0; border-radius: 999px;}
 .mq-eje span.ene {color: var(--suave); font-weight: 600;}
@@ -952,6 +956,18 @@ def cabecera(icono: str, titulo: str, info: str | None = None,
     return (f"<div class='cab'><span class='ico'><svg viewBox='0 0 24 24'>"
             f"{ICONO[icono]}</svg></span><b>{titulo}</b>{i}"
             f"<span class='cab-der'>{extra}</span></div>")
+
+
+ZOOM_MIN = 2.0          # tope de alejamiento: punto fijo para fijar el zoom exacto
+
+
+def marca_zoom(caja: str, zoom: float) -> None:
+    """Deja en la página el zoom pensado para el alto base del mapa. El JS lo
+    lleva al zoom mínimo y sube hasta zoom + log2(alto real / alto base)."""
+    import time
+    st.markdown(f"<div class='zoom-obj' data-caja='{caja}' data-zoom='{zoom:.3f}' "
+                f"data-t='{time.time_ns()}' style='display:none'></div>",
+                unsafe_allow_html=True)
 
 
 def t(clave: str, texto: str) -> str:
@@ -1650,7 +1666,7 @@ def pagina_mapa() -> None:
         if elegida is not None:
             vista_mapa = pdk.ViewState(latitude=float(elegida.lat),
                                        longitude=float(elegida.lon), zoom=6.6,
-                                       transition_duration=900)
+                                       min_zoom=ZOOM_MIN, transition_duration=900)
             capas.append(pdk.Layer(
                 "ScatterplotLayer",
                 data=[{"lat": float(elegida.lat), "lon": float(elegida.lon)}],
@@ -1663,7 +1679,7 @@ def pagina_mapa() -> None:
             ancho = max(pv.lon1 - pv.lon0, (pv.lat1 - pv.lat0) * 1.5, 1.5)
             vista_mapa = pdk.ViewState(latitude=float(lat_c), longitude=float(lon_c),
                                        zoom=float(8.4 - np.log2(ancho)),
-                                       transition_duration=900)
+                                       min_zoom=ZOOM_MIN, transition_duration=900)
             capas.append(pdk.Layer(
                 "GeoJsonLayer", {"type": "FeatureCollection", "features": [
                     f for f in provincias_geo()["features"]
@@ -1672,12 +1688,13 @@ def pagina_mapa() -> None:
                 line_width_min_pixels=2))
         else:
             vista_mapa = pdk.ViewState(latitude=-46.4, longitude=-67.2, zoom=3.95,
-                                       min_zoom=3.3, transition_duration=900)
+                                       min_zoom=ZOOM_MIN, transition_duration=900)
         with st.container(key="caja_mapa"):
             st.pydeck_chart(pdk.Deck(layers=capas, map_style=MAPA_BASE,
                                      initial_view_state=vista_mapa,
                                      tooltip=TOOLTIP),
                             height=600, width="stretch")
+            marca_zoom("caja_mapa", vista_mapa.zoom)
         st.markdown(f"<p class='nota' style='margin:.35rem 0 0'>La "
                     f"{t('franja', 'franja gris')} del norte no se analiza."
                     + (" Puntos celestes: focos de las últimas 24 h."
@@ -2189,8 +2206,10 @@ def pagina_maquina() -> None:
         with st.container(key="caja_maquina"):
             st.pydeck_chart(pdk.Deck(
                 layers=capas_t, map_style=MAPA_BASE,
-                initial_view_state=pdk.ViewState(latitude=-46.4, longitude=-67.2, zoom=3.65),
+                initial_view_state=pdk.ViewState(latitude=-46.4, longitude=-67.2, zoom=3.65,
+                                                 min_zoom=ZOOM_MIN),
                 tooltip=TOOLTIP), height=460, width="stretch")
+            marca_zoom("caja_maquina", 3.65)
     with m2, st.container(key="card_maq"):
         mes_txt = f"{MESES[int(elegido[5:]) - 1]} {elegido[:4]}"
         st.markdown(f"""{cabecera('calendario', mes_txt.capitalize(), 'anticipadas', 'prueba')}
@@ -2203,7 +2222,6 @@ def pagina_maquina() -> None:
     <div><span>marcadas por el modelo</span><b>{num(fila.marcadas)}</b></div>
     <div><span>{t('falsas-alarmas', 'falsas alarmas')}</span><b>{num(fila.falsas)}</b></div>
   </div>
-  <div class="mq-prom">promedio de los 35 meses: <b>{pct(prom, 0)}</b></div>
 </div>""", unsafe_allow_html=True)
     # Barras clicables: cada barra es un mes de prueba; su alto, el % de zonas
     # con fuego que estaban marcadas. Valor del mes elegido arriba, promedio
@@ -2743,33 +2761,51 @@ componentes.html("""
       ? punto.getBoundingClientRect().left : hero.getBoundingClientRect().right;
     c.style.marginRight = (m - (borde - hero.getBoundingClientRect().right)) + "px";
   };
-  // Zoom según el alto real: deck.gl calcula la vista para el alto con que se
-  // crea el mapa (ALTO_BASE) y al achicarlo por CSS recorta arriba y abajo.
-  // Se corrige el zoom en log2(alto real / alto base), una vez por mapa, con el
-  // mismo gesto de rueda que entiende deck.gl.
+  // Zoom según el alto real. deck.gl calcula la vista para el alto con que se
+  // crea el mapa (ALTO_BASE) y al achicarlo por CSS recorta arriba y abajo. El
+  // mapa deja su zoom objetivo en una marca oculta; acá se lleva el mapa al zoom
+  // mínimo (un tope fijo) y desde ahí se sube exactamente a
+  // zoom + log2(alto real / alto base). Es absoluto: repetirlo no lo descalibra.
   const ALTO_BASE = {"caja_mapa": 600, "caja_maquina": 460};
-  const ajustarZoom = () => {
-    Object.entries(ALTO_BASE).forEach(([clave, base]) => {
-      const m = D.querySelector(`.st-key-${clave} [data-testid="stDeckGlJsonChart"]`);
+  const ZMIN = 2.0;
+  const rueda1 = (lienzo, r, dy) => lienzo.dispatchEvent(new P.WheelEvent("wheel", {
+    deltaY: dy, deltaMode: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+    bubbles: true, cancelable: true}));
+  // deck.gl calcula cada gesto desde el último estado ya dibujado: los pasos
+  // se mandan de a uno, con una pausa corta entre cada uno.
+  const espera = ms => new Promise(ok => setTimeout(ok, ms));
+  const ajustarZoom = (forzar) => {
+    D.querySelectorAll(".zoom-obj").forEach(async mk => {
+      const caja = mk.dataset.caja, base = ALTO_BASE[caja];
+      const m = D.querySelector(`.st-key-${caja} [data-testid="stDeckGlJsonChart"]`);
       const lienzo = m && m.querySelector("canvas");
-      if (!lienzo) return;
+      if (!lienzo || !base) return;
       const r = lienzo.getBoundingClientRect();
-      if (r.height < 50 || m.dataset.zoomBase === String(Math.round(r.height))) return;
-      m.dataset.zoomBase = String(Math.round(r.height));
-      let falta = Math.log2(r.height / base);
+      if (r.height < 50) return;
+      const clave = mk.dataset.t + "|" + Math.round(r.height);
+      if (!forzar && m.dataset.zoomClave === clave) return;
+      m.dataset.zoomClave = clave;
+      if (m.__ajustando) return;
+      m.__ajustando = true;
       const dpr = P.devicePixelRatio || 1;
-      while (Math.abs(falta) > 0.02) {
-        const paso = Math.sign(falta) * Math.min(Math.abs(falta), 0.9);
-        const x = -Math.log(Math.pow(2, 1 - Math.abs(paso)) - 1);   // inversa de la rueda de deck.gl
-        lienzo.dispatchEvent(new P.WheelEvent("wheel", {deltaY: (paso < 0 ? 1 : -1) * 100 * x * dpr,
-          deltaMode: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
-          bubbles: true, cancelable: true}));
+      for (let k = 0; k < 9; k++) { rueda1(lienzo, r, 5000 * dpr); await espera(30); }  // al zoom mínimo
+      let falta = parseFloat(mk.dataset.zoom) + Math.log2(r.height / base) - ZMIN;
+      while (falta > 0.01) {
+        const paso = Math.min(falta, 0.9);
+        const x = -Math.log(Math.pow(2, 1 - paso) - 1);             // inversa de la rueda de deck.gl
+        rueda1(lienzo, r, -100 * x * dpr); await espera(30);
         falta -= paso;
+      }
+      m.__ajustando = false;
+      if (!m.dataset.observado) {
+        m.dataset.observado = "1";
+        new P.ResizeObserver(() => { clearTimeout(m.__tz); m.__tz = setTimeout(() => ajustarZoom(false), 250); }).observe(lienzo);
       }
     });
   };
-  const alCambiar = () => { flechaLista(); zoomMapas(); centrarPanel(); ajustarZoom(); };
-  setTimeout(ajustarZoom, 1500);
+  const alCambiar = () => { flechaLista(); zoomMapas(); centrarPanel();
+                            clearTimeout(P.__tZoom); P.__tZoom = setTimeout(() => ajustarZoom(false), 1000); };
+  setTimeout(() => ajustarZoom(false), 1600);
   flechaLista(); zoomMapas(); centrarPanel(); setTimeout(alCambiar, 800);
   if (P.__alRedim) P.removeEventListener("resize", P.__alRedim);
   P.__alRedim = () => { clearTimeout(P.__tRedim); P.__tRedim = setTimeout(centrarPanel, 120); };
