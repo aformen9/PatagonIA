@@ -151,7 +151,11 @@ code {font-family: var(--mono) !important; background: var(--panel2) !important;
          max-width: 720px;}
 .bajada b {color: var(--tinta); font-weight: 500;}
 
-.comparar {border: 1px solid var(--linea); border-radius: 6px;
+/* centrado en su espacio, con el mismo aire arriba, abajo y a los costados */
+.hero .comparar {align-self: center; margin: 0 clamp(1.2rem, 8.5vh, 5rem);
+  animation: none;}   /* el JS lo ubica; sin animación para medir bien */
+@media (max-width: 1000px) {.hero .comparar {margin: 0;}}
+.comparar {border: 1px solid var(--linea); border-radius: 14px;
            background: var(--panel); padding: 1.1rem 1.2rem;}
 .rotulo {font: 500 .7rem var(--mono); letter-spacing: .1em;
          text-transform: uppercase; color: var(--tenue);}
@@ -409,6 +413,74 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
 #riel a:hover span {color: var(--tinta);}
 #riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: translate(0, -50%);}
 #riel a.activo span {color: var(--fuego);}
+
+/* ---------- tarjetas KPI de color sólido ---------- */
+.kpis {display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem;}
+@media (max-width: 1000px) {.kpis {grid-template-columns: repeat(2, 1fr);}}
+.kpi {border-radius: 18px; padding: clamp(.9rem, 2.2vh, 1.4rem) clamp(.9rem, 1.4vw, 1.4rem);
+  color: #0B0C0E; display: flex; flex-direction: column; min-width: 0;}
+.c-fuego {background: #FF6B2C;} .c-brasa {background: #FFB35C;}
+.c-hueso {background: #ECEAE6;} .c-grafito {background: #B9BEC6;}
+.kpi .ket {font: 600 .7rem 'Geist', sans-serif; letter-spacing: .08em;
+  text-transform: uppercase;}
+.kpi .kn {font-weight: 600; letter-spacing: -.055em; line-height: 1;
+  font-size: clamp(2rem, min(3.6vw, 7.4vh), 3.7rem); margin: clamp(.4rem, 1.4vh, .9rem) 0 .35rem;}
+.kpi .kn small {font-size: .55em; letter-spacing: 0; margin: 0 .08em; opacity: .55;}
+.kpi .kd {font-size: .8rem; line-height: 1.35; opacity: .68; min-height: 2.2em;}
+@media (max-height: 760px) {
+  .kpi .kd {min-height: 0; font-size: .74rem;}
+  .kpi .kbtn {padding: .38rem .7rem;}
+  div.st-key-pag_inicio .hero {padding: .8rem 0 .9rem;}
+  .hero h1 {margin: .35rem 0 .5rem;}
+  .aviso {margin-top: .7rem;}
+  .kpis {gap: .7rem;}
+}
+.kpi .kg {height: clamp(30px, calc(100vh - 37.5rem), 110px); margin-top: auto; padding-top: .7rem;
+  box-sizing: content-box; display: flex; align-items: flex-end;}
+.kpi .kpie {display: flex; justify-content: space-between; gap: .5rem;
+  font: 500 .64rem 'Geist Mono', monospace; opacity: .7; margin-top: .3rem;}
+/* 1) escalones */
+.escalones {gap: 0; margin-bottom: 1rem; padding-top: 1.2rem !important;}
+.escalones .kb {flex: 1; position: relative; background: rgba(11,12,14,var(--o));
+  border-top: 3px solid #FFE3B0;}
+.escalones .kb span {position: absolute; bottom: calc(100% + 5px); left: .25rem;
+  font: 600 .62rem 'Geist Mono', monospace; color: #0B0C0E;}
+.escalones .kb em {position: absolute; top: calc(100% + 3px); left: .25rem; font: 500 .58rem
+  'Geist Mono', monospace; font-style: normal; color: rgba(11,12,14,.7);}
+/* 2) código de barras con pin */
+.codigo {gap: 2px; align-items: flex-end;}
+.codigo i {flex: 1; background: rgba(11,12,14,.42); border-radius: 1px; position: relative;}
+.codigo i.pin {background: #0B0C0E;}
+.codigo i.pin::after {content: ""; position: absolute; top: -6px; left: 50%;
+  width: 11px; height: 11px; border-radius: 50%; transform: translateX(-50%);
+  background: #FFF6E5; border: 2px solid #0B0C0E;}
+/* 3) bloques azar contra CNN */
+.bloques {gap: 6px;}
+.kblq {flex: 1; border-radius: 3px 3px 0 0;}
+.kblq.azar {flex: .7; background: repeating-linear-gradient(90deg, rgba(11,12,14,.5) 0 2px, transparent 2px 5px);
+  border-top: 2px solid #0B0C0E;}
+.kblq.cnn {background: #0B0C0E; border-top: 3px solid #FF6B2C;}
+/* 4) tramos de años */
+.tramos {gap: 3px;}
+.tramos .kt1, .tramos .kt2 {min-width: 4.3rem;}
+.tramos .kt {height: 100%; border-radius: 3px; position: relative; display: flex;
+  flex-direction: column; justify-content: flex-end; padding: .35rem .4rem;
+  box-sizing: border-box; min-width: 0; overflow: hidden;}
+.tramos .kt0 {background: rgba(11,12,14,.82); color: #ECEAE6;}
+.tramos .kt1 {background: #FFB35C;}
+.tramos .kt2 {background: repeating-linear-gradient(90deg, #FF6B2C 0 2px, rgba(255,107,44,.35) 2px 5px);}
+.tramos .kt span {font: 600 .62rem 'Geist Mono', monospace; white-space: nowrap;}
+.tramos .kt em {font: 500 .56rem 'Geist', sans-serif; font-style: normal; opacity: .8;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+/* botón "Ver más" */
+.kpi .kbtn {align-self: flex-start; margin-top: clamp(.6rem, 1.6vh, 1rem);
+  display: inline-flex; align-items: center; gap: .5rem; cursor: pointer;
+  background: #0B0C0E; color: #ECEAE6; border-radius: 8px; border: 0 !important;
+  padding: .5rem .85rem; font: 600 .68rem 'Geist', sans-serif; letter-spacing: .08em;
+  text-transform: uppercase; transition: transform .15s;}
+.kpi .kbtn b {width: 6px; height: 6px; border-radius: 50%; background: #ECEAE6;}
+.kpi .kbtn:hover {transform: translateY(-1px); color: #FFB35C;}
+.kpi .kbtn:hover b {background: #FFB35C;}
 
 /* ---------- zoom propio de los mapas ---------- */
 .mapboxgl-ctrl-group, .maplibregl-ctrl-group {display: none !important;}
@@ -810,6 +882,103 @@ zonas["nombre"] = [f"{r.rumbo.capitalize()} de {corto(r.localidad)}" if r.exclui
 top3 = [f"el {r.rumbo} de <em>{corto(r.localidad)}</em>" if r.excluida
         else f"<em>{corto(r.localidad)}</em>" for r in zonas.head(3).itertuples()]
 
+# ------------------------------------------------------------------ KPIs
+@st.cache_data
+def acierto_prueba(_pr: dict, _h: dict, mascara: np.ndarray, umbral: float,
+                   clave: str) -> pd.DataFrame:
+    """Por mes de prueba: zonas con fuego y qué parte estaba en riesgo alto."""
+    t_de = {m: i for i, m in enumerate(_h["meses"])}
+    ff, cc = np.nonzero(mascara)
+    filas = []
+    for i, m in enumerate(_pr["meses"]):
+        sel = _h["t"] == t_de[m]
+        obs = np.zeros(mascara.shape, dtype=bool)
+        obs[_h["f"][sel], _h["c"][sel]] = True
+        o = obs[ff, cc]
+        filas.append({"mes": m, "zonas": int(o.sum()),
+                      "acierto": float((o & (_pr["prob"][i] >= umbral)).sum()
+                                       / max(o.sum(), 1))})
+    return pd.DataFrame(filas)
+
+
+SIGLA = {"Río Negro": "RN", "Buenos Aires": "BA", "Chubut": "CH",
+         "Neuquén": "NQ", "Santa Cruz": "SC", "Tierra del Fuego": "TF",
+         "La Pampa": "LP", "Mendoza": "MZ"}
+
+
+def kpi_html() -> str:
+    """Las 4 tarjetas de Inicio: número grande, una línea y un minigráfico."""
+    # 1) riesgo alto por provincia: barras escalonadas
+    k_prov = H["provincia"][alto.f, alto.c]
+    nombres = np.where(k_prov >= 0, H["provincias"][np.clip(k_prov, 0, None)], "?")
+    por_prov = pd.Series(nombres).value_counts().head(6)
+    tope = por_prov.max()
+    barras = "".join(
+        f"<div class='kb' style='height:{max(v / tope * 100, 9):.0f}%;"
+        f"--o:{1 - k * .14:.2f}'><span>{num(v)}</span><em>{SIGLA.get(n, n[:2])}</em></div>"
+        for k, (n, v) in enumerate(por_prov.items()))
+    # 2) acierto por mes de prueba: código de barras con un pin en el mejor mes
+    linea = ""
+    if PR is not None:
+        ac = acierto_prueba(PR, H, H["etiqueta"], meta["umbral"], meta["mes"])
+        ac = ac[ac.zonas >= 20].reset_index(drop=True) if (ac.zonas >= 20).sum() > 10 else ac
+        mejor = int(ac.acierto.idxmax())
+        linea = "".join(
+            f"<i style='height:{max(a, .04) * 100:.0f}%'"
+            + (" class='pin'" if k == mejor else "") + "></i>"
+            for k, a in enumerate(ac.acierto))
+        m_mejor = ac.mes.iloc[mejor]
+        pie2 = (f"<div class='kpie'><span>mejor mes: {MES_CORTO[int(m_mejor[5:]) - 1]} "
+                f"{m_mejor[:4]} · {pct(ac.acierto.iloc[mejor], 0)}</span>"
+                f"<span>2024 → 2026</span></div>")
+    # 3) PR-AUC: azar contra CNN
+    azar, cnn = met.get("tasa_pos", 0), met.get("pr_auc", 0)
+    # 4) cubo: división por años
+    anios = [("Entrenamiento", 2012, 2021), ("Validación", 2022, 2023),
+             ("Prueba", 2024, int(H["meses"][-1][:4]))]
+    total = sum(b - a + 1 for _, a, b in anios)
+    tramos = "".join(
+        f"<div class='kt kt{k}' style='flex:{b - a + 1}'><span>{a}"
+        f"{'' if a == b else f'–{str(b)[2:]}'}</span><em>{n}</em></div>"
+        for k, (n, a, b) in enumerate(anios))
+    boton = lambda clave: (f"<span class='kbtn termino' data-t='{clave}' "
+                           f"tabindex='0'><b></b>Ver más</span>")
+    return f"""
+<div class="kpis aparece d3">
+  <div class="kpi c-fuego">
+    <div class="ket">Riesgo alto</div>
+    <div class="kn">{num(len(alto))}</div>
+    <div class="kd">zonas marcadas para {meta['mes_texto']}</div>
+    <div class="kg escalones">{barras}</div>
+    {boton('riesgo-alto')}
+  </div>
+  <div class="kpi c-brasa">
+    <div class="ket">Anticipadas</div>
+    <div class="kn">{num(met.get('recall', 0) * 100)}%</div>
+    <div class="kd">de las zonas con fuego en 2024-2026 estaban marcadas</div>
+    <div class="kg codigo">{linea}</div>{pie2 if linea else ''}
+    {boton('anticipadas')}
+  </div>
+  <div class="kpi c-hueso">
+    <div class="ket">Contra el azar</div>
+    <div class="kn">{num(veces_azar)}×</div>
+    <div class="kd">mejor que el azar ordenando zonas por riesgo</div>
+    <div class="kg bloques">
+      <div class="kblq azar" style="height:{max(azar / max(cnn, 1e-9) * 100, 4):.0f}%"></div>
+      <div class="kblq cnn" style="height:100%"></div></div>
+    <div class="kpie"><span>azar {num(azar, 3)}</span><span>CNN {num(cnn, 3)} · PR-AUC</span></div>
+    {boton('pr-auc')}
+  </div>
+  <div class="kpi c-grafito">
+    <div class="ket">Cubo de datos</div>
+    <div class="kn">{num(len(df))}<small>×</small>{num(len(H['meses']))}</div>
+    <div class="kd">zonas × meses, de 2012 a {H['meses'][-1][:4]}</div>
+    <div class="kg tramos">{tramos}</div>
+    {boton('cubo')}
+  </div>
+</div>"""
+
+
 # ------------------------------------------------------------------ glosario
 # Explicaciones a fondo de los términos subrayados: (título, html).
 _prec = met.get("precision", 0)
@@ -922,17 +1091,7 @@ with st.container(key="pag_inicio"):
       <span class="v">{num(max_mes.zonas)}</span></div>
   </div>
 </div>
-<div class="cifras aparece d3">
-  <div class="cifra"><div class="n">{num(len(alto))}</div>
-    <div class="t">zonas en {t('riesgo-alto', 'riesgo alto')} este mes</div></div>
-  <div class="cifra"><div class="n">{num(met.get('recall', 0) * 100)}<small>%</small></div>
-    <div class="t">de las zonas con fuego en 2024-2026,
-    {t('anticipadas', 'anticipadas')}</div></div>
-  <div class="cifra"><div class="n">{num(veces_azar)}<small>×</small></div>
-    <div class="t">mejor que el azar según la {t('pr-auc', 'PR-AUC')}</div></div>
-  <div class="cifra"><div class="n">{num(len(df))}<small>×</small>{num(len(H['meses']))}</div>
-    <div class="t">zonas × meses en el {t('cubo', 'cubo de datos')}</div></div>
-</div>
+{kpi_html()}
 """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ mapa
@@ -1889,8 +2048,31 @@ componentes.html("""
       }));
     });
   };
-  const alCambiar = () => { flechaLista(); zoomMapas(); };
-  flechaLista(); zoomMapas(); setTimeout(alCambiar, 800);
+  // Panel "zonas con foco esperadas": mismo margen libre en los 4 lados,
+  // dentro del espacio entre el texto, el índice lateral y las tarjetas.
+  const centrarPanel = () => {
+    const hero = D.querySelector(".hero"), c = D.querySelector(".hero .comparar"),
+          k = D.querySelector(".kpis");
+    if (!hero || !c || !k) return;
+    if (P.innerWidth <= 1000) { c.style.cssText = ""; return; }
+    const izq = hero.children[0].getBoundingClientRect();
+    const sep = parseFloat(P.getComputedStyle(hero).columnGap) || 0;
+    c.style.alignSelf = "start"; c.style.marginTop = "0px";
+    const alto = c.getBoundingClientRect().height;
+    const m = Math.max((k.getBoundingClientRect().top - izq.top - alto) / 2, 12);
+    c.style.marginTop = m + "px";
+    c.style.marginLeft = Math.max(m - sep, 0) + "px";
+    // a la derecha se mide hasta la columna de puntos del índice
+    const punto = D.querySelector("#riel a i");
+    const borde = punto && P.getComputedStyle(riel).display !== "none"
+      ? punto.getBoundingClientRect().left : hero.getBoundingClientRect().right;
+    c.style.marginRight = (m - (borde - hero.getBoundingClientRect().right)) + "px";
+  };
+  const alCambiar = () => { flechaLista(); zoomMapas(); centrarPanel(); };
+  flechaLista(); zoomMapas(); centrarPanel(); setTimeout(alCambiar, 800);
+  if (P.__alRedim) P.removeEventListener("resize", P.__alRedim);
+  P.__alRedim = () => { clearTimeout(P.__tRedim); P.__tRedim = setTimeout(centrarPanel, 120); };
+  P.addEventListener("resize", P.__alRedim);
   if (P.__obsLista) P.__obsLista.disconnect();
   P.__obsLista = new P.MutationObserver(() => { clearTimeout(P.__tObs); P.__tObs = setTimeout(alCambiar, 250); });
   P.__obsLista.observe(D.querySelector('[data-testid="stMain"]') || D.body, {childList: true, subtree: true});
