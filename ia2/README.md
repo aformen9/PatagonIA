@@ -9,7 +9,7 @@ focos (y clima) alrededor de una zona, ¿qué probabilidad hay de que haya al
 menos un foco ahí el mes siguiente?
 
 > **Dónde vive cada cosa.** Este trabajo forma parte del repo de PatagonIA
-> junto con Minería (`knime/`) e IA 1 (`ia/`). La app pública
+> junto con Minería (`knime/`) e IA 1 (`notebooks/` + `app/`). La app pública
 > ([patagonia-ia.streamlit.app](https://patagonia-ia.streamlit.app), archivo
 > principal `ia2/app/app.py`), el bot de Telegram y la actualización mensual
 > del riesgo corren desde este repo, con los workflows
