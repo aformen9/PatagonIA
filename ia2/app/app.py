@@ -684,6 +684,48 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
 .mq-eje span.ene {color: var(--suave); font-weight: 600;}
 .mq-eje span.act {background: rgba(255,107,44,.2); color: #FFB35C;}
 
+/* 09 alertas */
+.al-kpis {margin: 14px 0 16px;}
+.al-kpis .pk {display: flex; flex-direction: column;}
+.al-k {font-weight: 600; letter-spacing: -.04em; line-height: 1; color: var(--tinta);
+  font-size: clamp(1.5rem, 4.4vh, 2.2rem); margin: .4rem 0 .2rem;}
+.al-k small {font-size: .45em; color: var(--suave); letter-spacing: 0;}
+.al-ks {font-size: .7rem; color: var(--tenue);}
+.st-key-card_alertas, .st-key-card_bot {background: var(--panel); border: 1px solid var(--linea);
+  border-radius: 18px; padding: 1rem 1.1rem .8rem; box-sizing: border-box;
+  height: clamp(250px, calc(100vh - 19rem), 560px) !important; flex: none !important;}
+.st-key-card_alertas > div:last-child {flex: 1 1 0; min-height: 0;}
+.st-key-card_alertas > div:last-child [data-testid="stMarkdown"],
+.st-key-card_alertas > div:last-child [data-testid="stMarkdown"] > div,
+.st-key-card_alertas > div:last-child [data-testid="stMarkdownContainer"] {height: 100%;
+  display: flex; flex-direction: column;}
+.al-lista {flex: 1 1 0; min-height: 0; overflow-y: auto; margin-top: .5rem;
+  scrollbar-width: thin; scrollbar-color: #2A2E35 transparent; overscroll-behavior: contain;}
+.al {display: grid; grid-template-columns: 4.6rem 1fr auto; gap: .7rem; align-items: center;
+  padding: .55rem 0; border-bottom: 1px solid var(--linea);}
+.al-q b {display: block; font-size: .86rem; font-weight: 500; color: var(--tinta);}
+.al-q span, .al-r span {font: 400 .66rem 'Geist Mono', monospace; color: var(--tenue);}
+.al-r {text-align: right; font: 600 .84rem 'Geist Mono', monospace; color: var(--tinta);}
+.al-r span {display: block; font-weight: 400;}
+.al-sep {font: 500 .64rem 'Geist Mono', monospace; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--tenue); padding: .6rem 0 .2rem;}
+.al-nota {font-size: .76rem; color: var(--tenue); margin-top: .4rem;}
+.tg-chico {max-width: none; margin-top: .6rem; padding: .6rem;}
+.tg-chico .tg-msg {font-size: .78rem; padding: .55rem .7rem;}
+div.st-key-pag_alertas {gap: 14px !important;}
+.st-key-pag_alertas [data-testid="stElementContainer"], .st-key-pag_alertas [data-testid="stMarkdown"] {
+  margin-bottom: 0 !important;}
+.bpasos {display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center;
+  gap: .4rem; margin-top: .9rem;}
+.bpasos::before, .bpasos::after {display: none;}
+.bp {display: flex; flex-direction: column; gap: .35rem; align-items: center; text-align: center;}
+.bp .ico {width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+  background: rgba(255,107,44,.12); flex: none;}
+.bp .ico svg {width: 14px; height: 14px; fill: none; stroke: #FF6B2C; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;}
+.bp b {display: block; font-size: .74rem; font-weight: 600; color: var(--tinta); line-height: 1.25;}
+.bpasos i {font: 400 .9rem 'Geist Mono', monospace; color: var(--tenue); font-style: normal;}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1515,6 +1557,21 @@ de cada {num(1 / max(met.get('precision', 1e-9), 1e-9))} zonas marcadas, ~1 tien
 <p>Es una decisión: en incendios cuesta más un foco no anticipado que una
 alarma de más. Además, una zona marcada sin fuego no es un error grosero: el
 riesgo era real y ese mes no se dio (o el satélite no lo vio por nubes o humo).</p>"""),
+    "bot": ("El bot de alertas", """
+<p>Es un programa que corre solo en <b>GitHub Actions</b>, desde este mismo
+repositorio, sin servidor propio.</p>
+<div class="ft-dato">cada hora (minuto 17): focos nuevos → Telegram<br>
+cada día 8:53 (Argentina): resumen de las últimas 24 h<br>
+cada mes, día 3: recalcula el mapa de riesgo con la CNN</div>
+<p>Pide a NASA FIRMS los focos VIIRS de las últimas 24 h, descarta los del
+flaring de Vaca Muerta y los de fuera de la Argentina, y ubica cada uno en la
+zona de 0,1° que le corresponde. Si esa zona estaba en <b>riesgo alto</b> en el
+pronóstico del mes, es una <b>alarma</b>; si no, un <b>aviso</b>.</p>
+<p>Manda todas las alarmas y hasta 5 avisos por corrida, sin repetir focos ya
+avisados, y guarda cada foco nuevo en el historial (<code>estado/alertas.csv</code>),
+que es lo que muestra esta página.</p>
+<p>GitHub ejecuta los horarios cuando tiene capacidad: en repositorios con poca
+actividad puede demorarse o saltear corridas.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -2255,82 +2312,107 @@ with st.container(key="pag_maquina"):
         pagina_maquina()
 
 # ------------------------------------------------------------------ alertas
+ICONO.update({
+    "reloj": '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+    "capas": '<path d="M12 4l8 4-8 4-8-4 8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+    "envio": '<path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l11-10"/>',
+    "campana": '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+})
+
+
+def fila_alerta(fecha: str, hora: str, donde: str, nivel: str, riesgo: float) -> str:
+    """Una fila de la lista de alertas."""
+    es = nivel == "ALARMA"
+    return (f"<div class='al'><div>{chip('Alarma' if es else 'Aviso', ROJO if es else BRASA)}</div>"
+            f"<div class='al-q'><b>{donde}</b><span>{fecha} · {hora} UTC</span></div>"
+            f"<div class='al-r'>{pct(riesgo, 1)}<span>riesgo de la zona</span></div></div>")
+
+
+def lugar(lat: np.ndarray, lon: np.ndarray) -> list[str]:
+    """Nombre corto de dónde cayó cada foco."""
+    loc, prov, dist = mas_cercana(np.asarray(lat), np.asarray(lon))
+    return [f"{corto(l)}, {p}" if d < 8 else f"A {d:.0f} km de {corto(l)}, {p}"
+            for l, p, d in zip(loc, prov, dist)]
+
+
 with st.container(key="pag_alertas"):
-    seccion("alertas", "Alertas",
-            "Cada hora se cruzan los focos que detectan los satélites con el mapa "
-            "de riesgo del mes. Si un foco cae donde el modelo esperaba fuego, es "
-            "una alarma.")
-    a1, a2, a3 = st.columns([1.25, 1, 1], gap="large")
-    with a1:
-        if estado_focos == "sin_clave":
-            cuerpo = ("<p>Para ver los focos en casi tiempo real falta cargar la "
-                      "clave gratuita de NASA FIRMS (<code>FIRMS_MAP_KEY</code>).</p>")
-        elif estado_focos:
-            cuerpo = "<p>NASA FIRMS no respondió. Se vuelve a consultar en 30 minutos.</p>"
-        elif not len(focos):
-            cuerpo = ("<p>No se detectaron focos en zonas analizadas de la "
-                      "Argentina en las últimas 24 horas.</p>")
-        else:
-            filas_f = []
-            for _, f in focos.head(8).iterrows():
-                es_alarma = f.nivel == "ALARMA"
-                filas_f.append(
-                    f"<div class='fila'><div>"
-                    f"{chip('Alarma' if es_alarma else 'Aviso', ROJO if es_alarma else BRASA)} "
-                    f"<span class='donde'>{f.donde}</span>"
-                    f"<div class='cuando'>{f.acq_date} · {f.hora}</div></div>"
-                    f"<div class='der'>{pct(f.riesgo, 1)}<div class='cuando'>"
-                    f"riesgo de la zona</div></div></div>")
-            extra = (f"<p class='nota'>Y {num(len(focos) - 8)} más.</p>"
-                     if len(focos) > 8 else "")
-            cuerpo = "".join(filas_f) + extra
-        st.markdown(f"<div class='panel'><div class='rotulo'>Focos de las últimas "
-                    f"24 horas</div><div style='margin-top:.5rem'>{cuerpo}</div>"
-                    f"</div>", unsafe_allow_html=True)
-    with a2:
+    seccion("alertas", "Alertas en vivo",
+            f"Cada hora {t('bot', 'el bot')} cruza los focos nuevos del satélite con el "
+            f"mapa de riesgo y avisa por Telegram.")
+    ruta_h = AQUI / "estado" / "alertas.csv"
+    hist = pd.read_csv(ruta_h) if ruta_h.exists() else pd.DataFrame(
+        columns=["acq_date", "acq_time", "latitude", "longitude", "riesgo", "nivel"])
+    n_tot = len(hist)
+    n_alarma = int((hist.nivel == "ALARMA").sum()) if n_tot else 0
+    desde = hist.acq_date.min() if n_tot else None
+    dias = ((pd.Timestamp.utcnow().tz_localize(None).normalize() - pd.to_datetime(desde)).days + 1
+            if desde else 0)
+    st.markdown(f"""<div class="pks al-kpis">
+  <div class="pk"><div class="pk-et"><i style="background:#FF6B2C"></i>Focos registrados</div>
+    <div class="al-k">{num(n_tot)}</div><span class="al-ks">detectados por el bot en zonas analizadas</span></div>
+  <div class="pk"><div class="pk-et"><i style="background:#F04438"></i>Alarmas</div>
+    <div class="al-k">{pct(n_alarma / n_tot, 0) if n_tot else '—'}</div>
+    <span class="al-ks">{num(n_alarma)} cayeron en una zona marcada en riesgo alto</span></div>
+  <div class="pk"><div class="pk-et"><i style="background:#5BC49A"></i>En producción</div>
+    <div class="al-k">{num(dias)}<small> {'día' if dias == 1 else 'días'}</small></div>
+    <span class="al-ks">{'desde el ' + desde if desde else 'sin registros todavía'} · corre cada hora</span></div>
+</div>""", unsafe_allow_html=True)
+    a1, a2 = st.columns([1.55, 1], gap="medium")
+    with a1, st.container(key="card_alertas"):
+        vivos = ""
+        if estado_focos is None and len(focos):
+            vivos = "".join(fila_alerta(str(f.acq_date), f.hora[:5], f.donde, f.nivel, f.riesgo)
+                            for f in focos.head(8).itertuples())
+        h = hist.iloc[::-1].head(150)
+        filas = "".join(
+            fila_alerta(str(r.acq_date), f"{int(r.acq_time):04d}"[:2] + ":" + f"{int(r.acq_time):04d}"[2:],
+                        d, r.nivel, float(r.riesgo))
+            for r, d in zip(h.itertuples(), lugar(h.latitude, h.longitude))) if len(h) else ""
+        aviso_vivo = ("" if estado_focos is None else
+                      "<div class='al-nota'>Sin clave de NASA FIRMS en esta copia: se muestra "
+                      "el historial que registró el bot.</div>" if estado_focos == "sin_clave" else
+                      "<div class='al-nota'>NASA FIRMS no respondió; se reintenta en 30 minutos.</div>")
+        st.markdown(cabecera("campana", "Últimas alertas", None,
+                             f"{num(len(focos))} focos en 24 h" if vivos else "historial del bot")
+                    + aviso_vivo
+                    + "<div class='al-lista'>"
+                    + (f"<div class='al-sep'>Últimas 24 horas</div>{vivos}<div class='al-sep'>Historial</div>" if vivos else "")
+                    + (filas or "<div class='al-nota'>Todavía no hay focos registrados.</div>")
+                    + "</div>", unsafe_allow_html=True)
+    with a2, st.container(key="card_bot"):
         if len(focos):
             f = focos.iloc[0]
             ej_nivel = "🔴 ALARMA" if f.nivel == "ALARMA" else "🟠 Aviso"
             ej_donde, ej_hora = f.donde, f"{f.acq_date} {f.hora}"
             ej_riesgo, ej_lat, ej_lon = pct(f.riesgo, 0), f.latitude, f.longitude
+        elif n_tot:
+            r = hist.iloc[-1]
+            ej_nivel = "🔴 ALARMA" if r.nivel == "ALARMA" else "🟠 Aviso"
+            ej_donde = lugar([r.latitude], [r.longitude])[0]
+            hh = f"{int(r.acq_time):04d}"
+            ej_hora = f"{r.acq_date} {hh[:2]}:{hh[2:]} UTC"
+            ej_riesgo, ej_lat, ej_lon = pct(float(r.riesgo), 0), r.latitude, r.longitude
         else:
             g0 = df.sort_values("prob", ascending=False).iloc[0]
             ej_nivel, ej_donde = "🔴 ALARMA", g0.titulo
-            ej_hora, ej_riesgo = "2026-12-02 15:30 UTC", pct(g0.prob, 0)
+            ej_hora, ej_riesgo = "—", pct(g0.prob, 0)
             ej_lat, ej_lon = g0.lat, g0.lon
-        st.markdown(f"""
-<div class="telegram">
-  <div class="tg-cab"><div class="tg-avatar">P</div>
-    <div>PatagonIA alertas<small>bot</small></div></div>
+        pasos = "".join(
+            f"<div class='bp' title='{tx}'><span class='ico'><svg viewBox='0 0 24 24'>{ICONO[ic]}</svg></span>"
+            f"<b>{ti}</b></div>"
+            for ic, ti, tx in [("reloj", "Cada hora", "pide a NASA FIRMS los focos de las últimas 24 h"),
+                               ("capas", "Cruza con el mapa", "descarta el flaring y ubica cada foco en el riesgo del mes"),
+                               ("envio", "Avisa", "alarma si la zona estaba marcada; aviso si no")])
+        pasos = pasos.replace("</div><div class='bp'", "</div><i>→</i><div class='bp'")
+        st.markdown(f"""{cabecera('envio', 'El bot de Telegram', 'bot', 'así llega')}
+<div class="telegram tg-chico">
   <div class="tg-msg">{ej_nivel}: foco detectado por satélite
 📍 {ej_donde}
 <span class="link">{ej_lat:.3f}, {ej_lon:.3f} · ver en el mapa</span>
 🕒 {ej_hora}
 Riesgo pronosticado para la zona en {meta['mes_texto']}: {ej_riesgo}</div>
-  <div class="tg-hora">así llega una alerta</div>
-</div>""", unsafe_allow_html=True)
-    with a3:
-        st.markdown("""
-<div class="panel"><div class="rotulo">Cómo funciona el bot</div>
-<ol class="pasos" style="margin-top:.8rem">
-<li>Cada hora consulta los focos VIIRS de NASA FIRMS de las últimas 24 h.</li>
-<li>Descarta el flaring petrolero y las fuentes de calor fijas, y ubica cada
-foco en el mapa de riesgo del mes.</li>
-<li>Avisa por Telegram: todas las alarmas y hasta 5 avisos por hora, sin
-repetir focos ya avisados. Además manda un resumen diario.</li>
-</ol></div>""", unsafe_allow_html=True)
-    hist = AQUI / "estado" / "alertas.csv"
-    if hist.exists():
-        st.markdown("<div style='height:.8rem'></div>", unsafe_allow_html=True)
-        with st.expander("Historial de alertas enviadas"):
-            h = pd.read_csv(hist).tail(300).iloc[::-1]
-            st.dataframe(pd.DataFrame({
-                "Fecha": h.acq_date, "Hora (UTC)": h.acq_time.map(
-                    lambda t: f"{int(t):04d}"[:2] + ":" + f"{int(t):04d}"[2:]),
-                "Nivel": h.nivel.str.capitalize(),
-                "Riesgo de la zona": h.riesgo.map(lambda p: pct(p, 1)),
-                "Lat": h.latitude.round(3), "Lon": h.longitude.round(3)}),
-                hide_index=True, width="stretch")
+</div>
+<div class="bpasos">{pasos}</div>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ proyecto
 with st.container(key="pag_proyecto"):
