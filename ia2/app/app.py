@@ -30,6 +30,7 @@ import numpy as np
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
+import streamlit.components.v1 as componentes
 from PIL import Image
 
 from localidades import LOCALIDADES, mas_cercana
@@ -114,17 +115,12 @@ code {font-family: var(--mono) !important; background: var(--panel2) !important;
 /* ---------- barra superior ---------- */
 .nav {display: flex; justify-content: space-between; align-items: center;
       gap: 1.2rem; flex-wrap: wrap; padding: .9rem 0;
-      border-bottom: 1px solid var(--linea); position: sticky; top: 0;
-      z-index: 50; background: rgba(11,12,14,.86); backdrop-filter: blur(10px);}
-@media (max-width: 700px) {.nav {position: static;} .nav-links {display: none !important;}}
+      border-bottom: 1px solid var(--linea);}
 .marca {display: flex; align-items: center; gap: .55rem; font-weight: 600;
         font-size: 1.05rem; color: var(--tinta); letter-spacing: -.01em;}
 .marca .glifo {width: 10px; height: 10px; background: var(--fuego);
                border-radius: 2px; transform: rotate(45deg);}
 .marca b {color: var(--fuego); font-weight: 600;}
-.nav-links {display: flex; gap: 1.3rem; font-size: .84rem; flex-wrap: wrap;}
-.nav-links a {color: var(--suave); text-decoration: none; transition: color .15s;}
-.nav-links a:hover {color: var(--tinta);}
 .estado {display: inline-flex; align-items: center; gap: .5rem;
          font: 500 .72rem var(--mono); color: var(--suave); letter-spacing: .04em;
          text-transform: uppercase; border: 1px solid var(--linea2);
@@ -322,6 +318,38 @@ code {font-family: var(--mono) !important; background: var(--panel2) !important;
       border-top: 1px solid var(--linea); padding-top: 1.1rem;
       display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;}
 .pie b {color: var(--suave); font-weight: 500;}
+
+/* ---------- índice lateral (línea de tiempo) ---------- */
+@media (min-width: 1001px) {.block-container {padding-right: 4.6rem;}}
+#riel {position: fixed; right: 1.5rem; top: 50%; transform: translateY(-50%);
+       z-index: 999990; display: flex; flex-direction: column; gap: 1.15rem;
+       padding: .5rem 0;}
+@media (max-width: 1000px) {#riel {display: none;}}
+#riel .riel-linea {position: absolute; right: 4px; top: .95rem; bottom: .95rem;
+                   width: 1px; background: rgba(255,255,255,.12);}
+#riel .riel-prog {position: absolute; left: 0; top: 0; width: 1px; height: 0;
+                  background: var(--fuego); transition: height .15s linear;}
+#riel a {position: relative; display: flex; align-items: center;
+         justify-content: flex-end; gap: .75rem; height: 10px;
+         text-decoration: none;}
+#riel a i {width: 9px; height: 9px; border-radius: 50%; flex: none;
+           background: var(--fondo); border: 1px solid var(--tenue);
+           position: relative; z-index: 1;
+           transition: background .25s, border-color .25s, box-shadow .25s;}
+#riel a.pasado i {border-color: var(--fuego);}
+#riel a.activo i {background: var(--fuego); border-color: var(--fuego);
+                  box-shadow: 0 0 0 4px rgba(255,107,44,.2);}
+#riel a span {font: 500 .66rem var(--mono); letter-spacing: .08em;
+              text-transform: uppercase; color: var(--suave); white-space: nowrap;
+              background: rgba(18,20,24,.94); border: 1px solid var(--linea);
+              padding: .24rem .5rem; border-radius: 3px; opacity: 0;
+              transform: translateX(6px); pointer-events: none;
+              transition: opacity .2s, transform .2s, color .2s;}
+#riel a span em {font-style: normal; color: var(--tenue); margin-right: .45rem;}
+#riel:hover a span {opacity: 1; transform: none; pointer-events: auto;}
+#riel a:hover span {color: var(--tinta);}
+#riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: none;}
+#riel a.activo span {color: var(--fuego);}
 
 /* ---------- widgets de Streamlit ---------- */
 div[data-testid="stDataFrame"] {border: 1px solid var(--linea); border-radius: 6px;}
@@ -612,19 +640,13 @@ top3 = [corto(l) for l in zonas.localidad.head(3)]
 st.markdown(f"""
 <div class="nav">
   <div class="marca"><span class="glifo"></span><span>Patagon<b>IA</b></span></div>
-  <div class="nav-links">
-    <a href="#mapa">Mapa</a><a href="#tu-zona">Tu localidad</a>
-    <a href="#cuando">Cuándo</a><a href="#maquina">Máquina del tiempo</a>
-    <a href="#alertas">Alertas</a><a href="#proyecto">El proyecto</a>
-    <a href="#modelo">Cómo funciona</a>
-  </div>
   <div class="estado"><i></i>Alertas activas · satélite cada 1 h</div>
 </div>
 """, unsafe_allow_html=True)
 
 ancho_max = max(esperadas, prom_mes, float(max_mes.zonas))
 st.markdown(f"""
-<div class="hero">
+<div class="hero" id="inicio">
   <div class="aparece">
     <div class="ante">Pronóstico · {meta['mes_texto']} {meta['anio']}</div>
     <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra cerca de
@@ -1374,3 +1396,67 @@ st.markdown(f"""
   <div>Datos: NASA FIRMS (VIIRS) · Mapa base © OpenStreetMap, © CARTO ·
   Pronóstico de {mes_largo}.</div>
 </div>""", unsafe_allow_html=True)
+
+# ------------------------------------------------------------------ índice
+# Línea de tiempo fija a la derecha: un punto por sección, se enciende la
+# sección visible y la línea se llena con el avance. Streamlit no ejecuta
+# <script> en markdown, así que se inyecta desde un componente invisible
+# (mismo origen que la página) sobre el documento principal.
+SECCIONES = [("inicio", "Inicio"), ("mapa", "Mapa de riesgo"),
+             ("tu-zona", "Tu localidad"), ("cuando", "Cuándo se quema"),
+             ("provincias", "Provincias"), ("mira", "Lo que mira la red"),
+             ("maquina", "Máquina del tiempo"), ("alertas", "Alertas"),
+             ("proyecto", "El proyecto"), ("modelo", "Cómo funciona")]
+componentes.html("""
+<script>
+(() => {
+  const P = window.parent, D = P.document;
+  const SECS = %s;
+  let riel = D.getElementById("riel");
+  if (!riel) { riel = D.createElement("nav"); riel.id = "riel"; D.body.appendChild(riel); }
+  const presentes = SECS.filter(([id]) => D.getElementById(id));
+  riel.innerHTML = '<div class="riel-linea"><span class="riel-prog"></span></div>' +
+    presentes.map(([id, t], k) =>
+      `<a href="#${id}" data-id="${id}" aria-label="${t}"><span><em>${String(k + 1).padStart(2, "0")}</em>${t}</span><i></i></a>`
+    ).join("");
+  const desplazable = () => {
+    for (const sel of ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', "section.main"]) {
+      const el = D.querySelector(sel);
+      if (el && el.scrollHeight > el.clientHeight + 20) return el;
+    }
+    return D.scrollingElement;
+  };
+  riel.querySelectorAll("a").forEach(a => a.addEventListener("click", e => {
+    e.preventDefault();
+    D.getElementById(a.dataset.id)?.scrollIntoView({behavior: "smooth", block: "start"});
+  }));
+  let quieto;
+  const actualizar = () => {
+    const sc = desplazable(), lim = P.innerHeight * 0.38;
+    let activo = 0;
+    presentes.forEach(([id], k) => {
+      const el = D.getElementById(id);
+      if (el && el.getBoundingClientRect().top < lim) activo = k;
+    });
+    riel.querySelectorAll("a").forEach((a, k) => {
+      a.classList.toggle("activo", k === activo);
+      a.classList.toggle("pasado", k < activo);
+    });
+    const tot = sc.scrollHeight - sc.clientHeight;
+    const linea = riel.querySelector(".riel-linea");
+    riel.querySelector(".riel-prog").style.height =
+      (tot > 0 ? Math.min(sc.scrollTop / tot, 1) : 0) * linea.clientHeight + "px";
+  };
+  const alMover = () => {
+    riel.classList.add("moviendo");
+    clearTimeout(quieto);
+    quieto = setTimeout(() => riel.classList.remove("moviendo"), 1400);
+    P.requestAnimationFrame(actualizar);
+  };
+  if (P.__rielMover) D.removeEventListener("scroll", P.__rielMover, true);
+  P.__rielMover = alMover;
+  D.addEventListener("scroll", alMover, true);
+  actualizar(); setTimeout(actualizar, 600);
+})();
+</script>
+""" % json.dumps(SECCIONES, ensure_ascii=False), height=0)
