@@ -1,17 +1,17 @@
 """PatagonIA · app de riesgo de incendio y alertas (Streamlit).
 
-Una página que se recorre de arriba abajo:
-  1. Portada: dónde se concentra el riesgo del mes y cómo se compara con la
-     historia.
-  2. Tu zona: el usuario elige su localidad y ve su riesgo y su historia.
-  3. Mapa de riesgo: superficie continua + ranking de zonas (centra el mapa).
-  4. Cuándo se quema: juego de estacionalidad y serie 2012-2026.
-  5. Provincia por provincia.
-  6. Lo que mira la red: los últimos 6 meses que entran al modelo.
-  7. Máquina del tiempo: pronóstico vs. focos reales en 2024-2026.
-  8. Alertas: focos recientes, historial y el bot de Telegram.
-  9. De IA 1 a IA 2: cómo creció el proyecto.
- 10. Cómo funciona: método, validación y límites.
+Estética de sala de monitoreo: fondo oscuro, el mapa de riesgo como
+protagonista y las cifras en tipografía monoespaciada. Una página que se
+recorre de arriba abajo:
+  1. Riesgo del mes: titular, cifras clave y mapa con las zonas a vigilar.
+  2. Tu localidad: riesgo a 30 km e historia del lugar.
+  3. Cuándo se quema: juego de estacionalidad y serie 2012-2026.
+  4. Provincia por provincia.
+  5. Lo que mira la red: los últimos 6 meses que entran al modelo.
+  6. Máquina del tiempo: pronóstico vs. focos reales en 2024-2026.
+  7. Alertas: focos recientes, historial y el bot de Telegram.
+  8. De Minería a IA 2: cómo creció el proyecto.
+  9. Cómo funciona: método, validación y límites.
 
 Correr desde la raíz del proyecto:  streamlit run app/app.py
 Modo demo (focos simulados):        streamlit run app/demo_focos.py
@@ -33,7 +33,7 @@ import streamlit as st
 from PIL import Image
 
 from localidades import LOCALIDADES, mas_cercana
-from superficie import degradado_css, superficie
+from superficie import colorear, degradado_css, superficie
 
 AQUI = Path(__file__).parent
 DATOS = AQUI / "datos"
@@ -52,22 +52,29 @@ CORTOS = {"San Carlos de Bariloche": "Bariloche",
           "Puerto San Julián": "San Julián"}
 CARACTERES = "".join(chr(i) for i in range(32, 127)) + "áéíóúÁÉÍÓÚñÑü"
 NIVELES = [("Muy alto", 3.0), ("Alto", 1.0), ("Moderado", 1 / 3), ("Bajo", 0.0)]
-COLOR_NIVEL = {"Muy alto": "#7F1D1D", "Alto": "#C2410C",
-               "Moderado": "#D97706", "Bajo": "#A8A29E"}
-TINTA, SUAVE, LINEA, ACENTO = "#1B1A17", "#6B645A", "#E4DED3", "#C2410C"
+
+# Paleta (la misma que el CSS de abajo).
+FONDO, PANEL = "#0B0C0E", "#121418"
+TINTA, SUAVE, TENUE = "#ECEAE6", "#9298A2", "#5C626C"
+GRILLA, EJE = "#1C1F25", "#2A2E35"
+NEUTRO, NEUTRO_2 = "#2B2F36", "#3E434C"
+FUEGO, BRASA, ROJO = "#FF6B2C", "#FFB35C", "#F04438"
+VIVO, VERDE = "#4CC9F0", "#5BC49A"
+COLOR_NIVEL = {"Muy alto": BRASA, "Alto": FUEGO, "Moderado": "#C4341C",
+               "Bajo": TENUE}
 RADIO_KM = 30
 
 st.set_page_config(page_title="PatagonIA · riesgo de incendio",
                    page_icon="🔥", layout="wide",
                    initial_sidebar_state="collapsed")
 
-# El repo de PatagonIA tiene en la raíz el tema oscuro de la app de IA 1, y
+# El repo de PatagonIA tiene en la raíz el tema de la app de IA 1, y
 # Streamlit Cloud lee la configuración desde ahí. Esta app fuerza su propio
-# tema claro (el mismo de ia2/.streamlit/config.toml) y recarga una sola vez.
-_TEMA = {"theme.base": "light", "theme.primaryColor": "#C2410C",
-         "theme.backgroundColor": "#F7F4EE",
-         "theme.secondaryBackgroundColor": "#EFE8DC",
-         "theme.textColor": "#1B1A17", "theme.font": "sans serif"}
+# tema (el mismo de ia2/.streamlit/config.toml) y recarga una sola vez.
+_TEMA = {"theme.base": "dark", "theme.primaryColor": FUEGO,
+         "theme.backgroundColor": FONDO,
+         "theme.secondaryBackgroundColor": "#181B20",
+         "theme.textColor": TINTA, "theme.font": "sans serif"}
 if any(st.get_option(k) != v for k, v in _TEMA.items()):
     for k, v in _TEMA.items():
         st._config.set_option(k, v)
@@ -76,179 +83,260 @@ if any(st.get_option(k) != v for k, v in _TEMA.items()):
 # ------------------------------------------------------------------ estilos
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
 :root {
-  --papel: #F7F4EE; --blanco: #FFFFFF; --linea: #E4DED3; --tinta: #1B1A17;
-  --suave: #6B645A; --acento: #C2410C; --bordo: #7F1D1D; --arena: #EFE8DC;
+  --fondo: #0B0C0E; --panel: #121418; --panel2: #181B20;
+  --linea: rgba(255,255,255,.08); --linea2: rgba(255,255,255,.14);
+  --tinta: #ECEAE6; --suave: #9298A2; --tenue: #5C626C;
+  --fuego: #FF6B2C; --brasa: #FFB35C; --rojo: #F04438; --vivo: #4CC9F0;
+  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-html, body, [class*="css"], .stMarkdown, button, input {
-  font-family: 'Inter', system-ui, sans-serif;
-}
+html, body, [class*="css"], .stMarkdown, button, input, textarea,
+div[data-baseweb] {font-family: 'Geist', system-ui, sans-serif;}
+.stApp {background: var(--fondo);}
 header[data-testid="stHeader"], footer, #MainMenu,
 div[data-testid="stToolbar"], div[data-testid="stDecoration"] {display: none !important;}
-.block-container {padding: 0 2.6rem 3rem; max-width: 1440px;}
+.block-container {padding: 0 2.4rem 3rem; max-width: 1480px;}
 @media (max-width: 700px) {.block-container {padding: 0 1rem 2rem;}}
 html {scroll-behavior: smooth;}
+::selection {background: rgba(255,107,44,.35);}
+code {font-family: var(--mono) !important; background: var(--panel2) !important;
+      color: var(--brasa) !important;}
 
-@keyframes subir {from {opacity: 0; transform: translateY(14px);}
-                  to {opacity: 1; transform: none;}}
-@keyframes latido {0% {box-shadow: 0 0 0 0 rgba(194,65,12,.55);}
-                   70% {box-shadow: 0 0 0 10px rgba(194,65,12,0);}
-                   100% {box-shadow: 0 0 0 0 rgba(194,65,12,0);}}
+@keyframes subir {from {opacity: 0; transform: translateY(10px);} to {opacity: 1; transform: none;}}
+@keyframes pulso {0% {box-shadow: 0 0 0 0 rgba(255,107,44,.6);}
+                  70% {box-shadow: 0 0 0 8px rgba(255,107,44,0);}
+                  100% {box-shadow: 0 0 0 0 rgba(255,107,44,0);}}
 @keyframes llenar {from {width: 0;}}
-.aparece {animation: subir .7s cubic-bezier(.2,.7,.2,1) both;}
-.d1 {animation-delay: .08s;} .d2 {animation-delay: .16s;}
-.d3 {animation-delay: .24s;} .d4 {animation-delay: .32s;}
+.aparece {animation: subir .6s cubic-bezier(.2,.7,.2,1) both;}
+.d1 {animation-delay: .06s;} .d2 {animation-delay: .12s;} .d3 {animation-delay: .18s;}
 
-@media (max-width: 700px) {.nav {position: static !important;}}
+/* ---------- barra superior ---------- */
 .nav {display: flex; justify-content: space-between; align-items: center;
-      padding: 1rem 0; border-bottom: 1px solid var(--linea); gap: 1rem;
-      flex-wrap: wrap; position: sticky; top: 0; z-index: 50;
-      background: rgba(247,244,238,.92); backdrop-filter: blur(6px);}
-.marca {font-family: 'Fraunces', serif; font-size: 1.45rem; font-weight: 650;
-        color: var(--tinta); letter-spacing: -.01em;}
-.marca b {color: var(--acento); font-weight: 650;}
-.nav-links {display: flex; gap: 1.2rem; font-size: .88rem; flex-wrap: wrap;}
-.nav-links a {color: var(--suave); text-decoration: none;
-              border-bottom: 1px solid transparent; transition: .2s;}
-.nav-links a:hover {color: var(--tinta); border-color: var(--acento);}
-.vivo {display: inline-flex; align-items: center; gap: .45rem;
-       font-size: .8rem; color: var(--suave);}
-.vivo i {width: 8px; height: 8px; border-radius: 50%;
-         background: var(--acento); animation: latido 2s infinite;}
-.franja {background: #FFF4E5; border: 1px solid #F5D9B5; color: #7C2D12;
-         border-radius: 8px; padding: .5rem .85rem; font-size: .84rem;
-         margin: .9rem 0 0;}
+      gap: 1.2rem; flex-wrap: wrap; padding: .9rem 0;
+      border-bottom: 1px solid var(--linea); position: sticky; top: 0;
+      z-index: 50; background: rgba(11,12,14,.86); backdrop-filter: blur(10px);}
+@media (max-width: 700px) {.nav {position: static;} .nav-links {display: none !important;}}
+.marca {display: flex; align-items: center; gap: .55rem; font-weight: 600;
+        font-size: 1.05rem; color: var(--tinta); letter-spacing: -.01em;}
+.marca .glifo {width: 10px; height: 10px; background: var(--fuego);
+               border-radius: 2px; transform: rotate(45deg);}
+.marca b {color: var(--fuego); font-weight: 600;}
+.nav-links {display: flex; gap: 1.3rem; font-size: .84rem; flex-wrap: wrap;}
+.nav-links a {color: var(--suave); text-decoration: none; transition: color .15s;}
+.nav-links a:hover {color: var(--tinta);}
+.estado {display: inline-flex; align-items: center; gap: .5rem;
+         font: 500 .72rem var(--mono); color: var(--suave); letter-spacing: .04em;
+         text-transform: uppercase; border: 1px solid var(--linea2);
+         padding: .32rem .65rem; border-radius: 999px;}
+.estado i {width: 7px; height: 7px; border-radius: 50%; background: var(--fuego);
+           animation: pulso 2s infinite;}
 
-.hero {display: grid; grid-template-columns: 1.55fr 1fr; gap: 2.6rem;
-       padding: 2.6rem 0 1.4rem; align-items: end;}
-@media (max-width: 900px) {.hero {grid-template-columns: 1fr; gap: 1.4rem;}}
-.antetitulo {color: var(--acento); font-weight: 650; font-size: .78rem;
-             letter-spacing: .14em; text-transform: uppercase;}
-.hero h1 {font-family: 'Fraunces', serif; font-weight: 500;
-          font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.06;
-          letter-spacing: -.02em; color: var(--tinta); margin: .5rem 0 .9rem;
-          padding: 0;}
-.hero h1 em {font-style: normal; color: var(--acento);}
-.bajada {font-size: 1.08rem; line-height: 1.6; color: #3F3A33; margin: 0;}
-.contraste {background: var(--blanco); border: 1px solid var(--linea);
-            border-radius: 6px; padding: 1.1rem 1.2rem;}
-.contraste .rot {font-size: .74rem; text-transform: uppercase;
-                 letter-spacing: .1em; color: var(--suave); font-weight: 650;}
-.fila-barra {display: grid; grid-template-columns: 7.5rem 1fr 3rem;
-             align-items: center; gap: .6rem; margin-top: .65rem;
-             font-size: .86rem; color: #3F3A33;}
-.fila-barra .b {height: 10px; background: var(--arena); border-radius: 2px;
+/* ---------- titular ---------- */
+.hero {display: grid; grid-template-columns: 1.6fr 1fr; gap: 3rem;
+       padding: 3.2rem 0 2rem; align-items: end;}
+@media (max-width: 1000px) {.hero {grid-template-columns: 1fr; gap: 1.6rem;}}
+.ante {font: 500 .74rem var(--mono); letter-spacing: .12em; color: var(--fuego);
+       text-transform: uppercase;}
+.hero h1 {font-weight: 600; font-size: clamp(2rem, 3.7vw, 3.25rem);
+          line-height: 1.04; letter-spacing: -.035em; color: var(--tinta);
+          margin: .7rem 0 1rem; padding: 0;}
+.hero h1 em {font-style: normal; color: var(--brasa);}
+.bajada {font-size: 1.04rem; line-height: 1.6; color: var(--suave); margin: 0;
+         max-width: 720px;}
+.bajada b {color: var(--tinta); font-weight: 500;}
+
+.comparar {border: 1px solid var(--linea); border-radius: 6px;
+           background: var(--panel); padding: 1.1rem 1.2rem;}
+.rotulo {font: 500 .7rem var(--mono); letter-spacing: .1em;
+         text-transform: uppercase; color: var(--tenue);}
+.fila-barra {display: grid; grid-template-columns: 8rem 1fr 3rem;
+             align-items: center; gap: .7rem; margin-top: .75rem;
+             font-size: .84rem; color: var(--suave);}
+.fila-barra .b {height: 6px; background: var(--panel2); border-radius: 1px;
                 overflow: hidden;}
 .fila-barra .b span {display: block; height: 100%;
-                     animation: llenar 1.1s cubic-bezier(.2,.7,.2,1) both;}
-.fila-barra .v {text-align: right; font-variant-numeric: tabular-nums;
-                font-weight: 600; color: var(--tinta);}
-.contraste p {font-size: .84rem; color: var(--suave); margin: .8rem 0 0;
-              line-height: 1.45;}
+                     animation: llenar 1s cubic-bezier(.2,.7,.2,1) both;}
+.fila-barra .v {text-align: right; font: 500 .9rem var(--mono); color: var(--tinta);}
+.comparar p {font-size: .82rem; color: var(--suave); margin: .9rem 0 0;
+             line-height: 1.5;}
 
-.cifras {display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
-         border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea);
-         margin: .6rem 0 0;}
+.cifras {display: grid; grid-template-columns: repeat(4, 1fr);
+         border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea);}
 @media (max-width: 900px) {.cifras {grid-template-columns: repeat(2, 1fr);}}
-.cifra {padding: 1rem 1.1rem 1rem 0;}
-.cifra + .cifra {border-left: 1px solid var(--linea); padding-left: 1.1rem;}
-.cifra .n {font-family: 'Fraunces', serif; font-size: 2.1rem;
-           color: var(--tinta); line-height: 1;}
-.cifra .t {color: var(--suave); font-size: .82rem; margin-top: .35rem;
-           line-height: 1.35;}
+.cifra {padding: 1.1rem 1.2rem 1.15rem 0;}
+.cifra + .cifra {border-left: 1px solid var(--linea); padding-left: 1.2rem;}
+.cifra .n {font: 500 2rem/1 var(--mono); color: var(--tinta);
+           letter-spacing: -.03em;}
+.cifra .n small {font-size: 1rem; color: var(--suave); margin-left: .15rem;}
+.cifra .t {color: var(--suave); font-size: .8rem; margin-top: .5rem; line-height: 1.4;}
 
-.seccion {padding-top: 3.2rem; scroll-margin-top: 4.5rem;}
-.num {font-family: 'Fraunces', serif; color: var(--acento); font-size: .95rem;}
-.seccion h2 {font-family: 'Fraunces', serif; font-weight: 500;
-             font-size: clamp(1.6rem, 2.6vw, 2.15rem); color: var(--tinta);
-             margin: .15rem 0 .35rem; padding: 0; letter-spacing: -.01em;}
-.seccion p.sub {color: var(--suave); margin: 0 0 1.1rem; max-width: 780px;
-                line-height: 1.55;}
+/* ---------- secciones ---------- */
+.sec {padding-top: 5.2rem; scroll-margin-top: 4.5rem;}
+.sec-et {display: flex; align-items: center; gap: .8rem;
+         font: 500 .72rem var(--mono); letter-spacing: .12em;
+         text-transform: uppercase; color: var(--tenue);}
+.sec-et b {color: var(--fuego); font-weight: 500;}
+.sec-et::after {content: ""; flex: 1; height: 1px; background: var(--linea);}
+.sec h2 {font-weight: 600; font-size: clamp(1.55rem, 2.4vw, 2.1rem);
+         color: var(--tinta); margin: .9rem 0 .4rem; padding: 0;
+         letter-spacing: -.03em;}
+.sec p.sub {color: var(--suave); margin: 0 0 1.4rem; max-width: 760px;
+            line-height: 1.55; font-size: .98rem;}
 
-.leyenda {font-size: .8rem; color: var(--suave); margin: 0 0 .5rem;}
-.barra {width: min(420px, 100%); height: 10px; border-radius: 2px;}
-.marcas {position: relative; width: min(420px, 100%); height: 1.1rem;}
-.marcas span {position: absolute; transform: translateX(-50%);
-              white-space: nowrap; font-size: .74rem;}
+/* ---------- piezas ---------- */
+.panel {background: var(--panel); border: 1px solid var(--linea);
+        border-radius: 6px; padding: 1.1rem 1.2rem;}
+.panel h3 {font-size: .95rem; font-weight: 600; color: var(--tinta);
+           margin: 0 0 .55rem; padding: 0; letter-spacing: -.01em;}
+.panel p, .panel li {color: var(--suave); font-size: .88rem; line-height: 1.55;}
+.panel b {color: var(--tinta); font-weight: 500;}
+.lectura {font: 500 3rem/1 var(--mono); color: var(--tinta); letter-spacing: -.04em;}
+.chip {display: inline-block; border-radius: 3px; padding: .14rem .45rem;
+       font: 500 .68rem var(--mono); letter-spacing: .06em; text-transform: uppercase;}
+.nota, .stMarkdown p.nota {color: var(--tenue); font-size: .78rem; line-height: 1.5;}
+.nota b {color: var(--suave); font-weight: 500;}
+.tit-graf, .stMarkdown p.tit-graf {font-size: .86rem; font-weight: 600;
+                                    color: var(--tinta); margin: 0;}
+.aviso {display: flex; gap: .55rem; align-items: center; margin-top: 1.3rem;
+        font-size: .78rem; color: var(--tenue);}
+.aviso b {color: var(--suave); font-weight: 500;}
+.aviso span.tag {font: 500 .66rem var(--mono); letter-spacing: .08em;
+                 text-transform: uppercase; color: var(--suave);
+                 border: 1px solid var(--linea2); border-radius: 3px;
+                 padding: .1rem .4rem;}
 
-.tarjeta {background: var(--blanco); border: 1px solid var(--linea);
-          border-radius: 6px; padding: 1.05rem 1.15rem;
-          transition: transform .25s, box-shadow .25s;}
-.tarjeta:hover {transform: translateY(-2px);
-                box-shadow: 0 10px 24px -16px rgba(27,26,23,.35);}
-.tarjeta h3 {font-size: 1rem; font-weight: 650; color: var(--tinta);
-             margin: 0 0 .45rem; padding: 0;}
-.tarjeta p, .tarjeta li {color: #3F3A33; font-size: .9rem; line-height: 1.55;}
-.dato {font-family: 'Fraunces', serif; font-size: 2.3rem; line-height: 1;}
-.chip {display: inline-block; border-radius: 3px; padding: .12rem .5rem;
-       font-size: .76rem; font-weight: 650; color: #fff;}
-.nota {color: var(--suave); font-size: .8rem; line-height: 1.45;}
+.leyenda .barra {height: 6px; border-radius: 1px; margin: .55rem 0 .35rem;}
+.leyenda .marcas {display: flex; justify-content: space-between;
+                  font: 400 .68rem var(--mono); color: var(--tenue);
+                  text-transform: uppercase; letter-spacing: .06em;}
+
+.zonas {max-height: 372px; overflow-y: auto; margin-top: .3rem;
+        scrollbar-width: thin; scrollbar-color: #2A2E35 transparent;}
+.zona {display: grid; grid-template-columns: 1.4rem 1fr auto; gap: .6rem;
+       align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--linea);}
+.zona:last-child {border-bottom: none;}
+.zona .k {font: 400 .72rem var(--mono); color: var(--tenue);}
+.zona .nom {color: var(--tinta); font-size: .88rem;}
+.zona .prov {color: var(--tenue); font-size: .74rem;}
+.zona .bar {height: 3px; background: var(--panel2); margin-top: .35rem;
+            border-radius: 1px; overflow: hidden;}
+.zona .bar span {display: block; height: 100%; background: var(--fuego);}
+.zona .val {text-align: right; font: 500 .84rem var(--mono); color: var(--tinta);}
+.zona .val small {display: block; color: var(--tenue); font-size: .68rem;
+                  font-weight: 400;}
+
+.fila {display: flex; justify-content: space-between; gap: 1rem;
+       padding: .62rem 0; border-bottom: 1px solid var(--linea);}
+.fila:last-child {border-bottom: none;}
+.fila .donde {color: var(--tinta); font-size: .9rem;}
+.fila .cuando {color: var(--tenue); font-size: .76rem; margin-top: .15rem;}
+.fila .der {font: 500 .88rem var(--mono); text-align: right; white-space: nowrap;}
 
 .pasos {counter-reset: paso; list-style: none; padding: 0; margin: 0;}
-.pasos li {counter-increment: paso; position: relative; padding-left: 2.1rem;
-           margin-bottom: .8rem;}
-.pasos li::before {content: counter(paso); position: absolute; left: 0;
-                   top: .05rem; width: 1.4rem; height: 1.4rem;
-                   border-radius: 50%; background: #FDE7D3;
-                   color: var(--acento); font-weight: 700; font-size: .76rem;
-                   display: grid; place-items: center;}
+.pasos li {counter-increment: paso; position: relative; padding-left: 2.2rem;
+           margin-bottom: .85rem;}
+.pasos li::before {content: counter(paso, decimal-leading-zero); position: absolute;
+                   left: 0; top: .05rem; font: 500 .74rem var(--mono);
+                   color: var(--fuego);}
 
-.telegram {background: #E6EBEE; border-radius: 10px; padding: .9rem;
-           max-width: 420px;}
-.tg-cab {display: flex; align-items: center; gap: .6rem; color: #111;
-         font-weight: 600; font-size: .9rem; margin-bottom: .7rem;}
-.tg-avatar {width: 32px; height: 32px; border-radius: 50%;
-            background: var(--acento); color: #fff; display: grid;
-            place-items: center; font-size: .95rem;}
-.tg-cab small {display: block; color: #708090; font-weight: 400;}
-.tg-msg {background: #fff; color: #111; border-radius: 4px 12px 12px 12px;
-         padding: .65rem .8rem; font-size: .86rem; line-height: 1.5;
-         white-space: pre-line; box-shadow: 0 1px 1px rgba(0,0,0,.08);
-         animation: subir .6s .3s both;}
-.tg-msg .link {color: #2481CC;}
-.tg-hora {text-align: right; color: #708090; font-size: .7rem;
-          margin-top: .3rem;}
+/* ---------- tira de mapas ---------- */
+.tira {display: grid; grid-template-columns: repeat(6, 1fr) 1.6rem 1.15fr;
+       gap: .7rem; align-items: end;}
+@media (max-width: 900px) {.tira {grid-template-columns: repeat(3, 1fr);}
+                           .tira .flecha {display: none;}}
+.cuadro {text-align: left;}
+.cuadro img {width: 100%; display: block; image-rendering: pixelated;
+             border: 1px solid var(--linea); border-radius: 4px;
+             background: #0E1013;}
+.cuadro .pie-c {font: 500 .72rem var(--mono); color: var(--suave);
+                margin-top: .45rem; text-transform: uppercase; letter-spacing: .05em;}
+.cuadro .pie-c span {display: block; color: var(--tenue); text-transform: none;
+                     letter-spacing: 0; font-weight: 400; margin-top: .1rem;}
+.cuadro.final img {border-color: var(--fuego); image-rendering: auto;}
+.cuadro.final .pie-c {color: var(--fuego);}
+.flecha {align-self: center; color: var(--tenue); font: 400 1.2rem var(--mono);
+         text-align: center; padding-bottom: 2rem;}
 
-.foco {display: flex; justify-content: space-between; gap: 1rem;
-       padding: .6rem 0; border-bottom: 1px solid var(--linea);}
-.foco:last-child {border-bottom: none;}
-.foco .donde {color: var(--tinta); font-weight: 500;}
-.foco .cuando {color: var(--suave); font-size: .8rem;}
-.foco .riesgo {font-variant-numeric: tabular-nums; text-align: right;
-               white-space: nowrap;}
+/* ---------- telegram ---------- */
+.telegram {background: #0E1621; border: 1px solid var(--linea); border-radius: 8px;
+           padding: .9rem; max-width: 440px;}
+.tg-cab {display: flex; align-items: center; gap: .65rem; color: #E9EDF1;
+         font-weight: 600; font-size: .88rem; margin-bottom: .8rem;
+         padding-bottom: .7rem; border-bottom: 1px solid rgba(255,255,255,.06);}
+.tg-avatar {width: 32px; height: 32px; border-radius: 50%; background: var(--fuego);
+            color: #0B0C0E; display: grid; place-items: center; font-weight: 700;}
+.tg-cab small {display: block; color: #6D7F8F; font-weight: 400; font-size: .74rem;}
+.tg-msg {background: #182533; color: #E9EDF1; border-radius: 4px 12px 12px 12px;
+         padding: .7rem .85rem; font-size: .85rem; line-height: 1.55;
+         white-space: pre-line; animation: subir .6s .3s both;}
+.tg-msg .link {color: #6AB3F3;}
+.tg-hora {text-align: right; color: #6D7F8F; font-size: .68rem; margin-top: .35rem;
+          font-family: var(--mono);}
 
-.etapas {display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
-         position: relative; margin-top: .4rem;}
+/* ---------- etapas del proyecto ---------- */
+.etapas {display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem;
+         position: relative; padding-top: 1.6rem;}
+.etapas::before {content: ""; position: absolute; top: .38rem; left: 0; right: 0;
+                 height: 1px; background: var(--linea2);}
 @media (max-width: 900px) {.etapas {grid-template-columns: 1fr;}}
-.etapa {padding: 1.1rem 1.3rem 1.2rem; border-top: 3px solid var(--linea);
-        background: var(--blanco); border-right: 1px solid var(--linea);
-        position: relative;}
-.etapa:last-child {border-right: none; border-top-color: var(--acento);}
-.etapa .cuando {font-size: .74rem; letter-spacing: .1em; font-weight: 650;
-                text-transform: uppercase; color: var(--suave);}
-.etapa h3 {font-family: 'Fraunces', serif; font-weight: 500; font-size: 1.35rem;
-           margin: .25rem 0 .4rem; padding: 0; color: var(--tinta);}
-.etapa .pregunta {font-style: italic; color: #3F3A33; margin-bottom: .6rem;}
-.etapa ul {margin: 0; padding-left: 1.1rem;}
-.etapa li {font-size: .87rem; color: #3F3A33; line-height: 1.5;}
-.etapa .res {margin-top: .7rem; font-size: .85rem; color: var(--tinta);
-             background: var(--papel); padding: .45rem .6rem; border-radius: 4px;}
+.etapa {position: relative;}
+.etapa::before {content: ""; position: absolute; top: -1.6rem; left: 0;
+                width: 9px; height: 9px; border-radius: 50%; margin-top: .02rem;
+                background: var(--fondo); border: 1px solid var(--suave);}
+.etapa.actual::before {background: var(--fuego); border-color: var(--fuego);
+                       box-shadow: 0 0 0 4px rgba(255,107,44,.18);}
+.etapa .cuando {font: 500 .7rem var(--mono); letter-spacing: .1em;
+                text-transform: uppercase; color: var(--tenue);}
+.etapa.actual .cuando {color: var(--fuego);}
+.etapa h3 {font-weight: 600; font-size: 1.25rem; letter-spacing: -.02em;
+           margin: .4rem 0 .35rem; padding: 0; color: var(--tinta);}
+.etapa .pregunta {color: var(--suave); margin-bottom: .7rem; font-size: .92rem;}
+.etapa ul {margin: 0; padding-left: 1rem;}
+.etapa li {font-size: .85rem; color: var(--suave); line-height: 1.55;
+           margin-bottom: .2rem;}
+.etapa li::marker {color: var(--tenue);}
+.etapa .res {margin-top: .9rem; font-size: .86rem; line-height: 1.5; color: var(--tinta);
+             border-left: 2px solid var(--linea2); padding: .1rem 0 .1rem .75rem;}
+.etapa.actual .res {border-left-color: var(--fuego);}
 
-.flujo {display: flex; gap: .5rem; flex-wrap: wrap; align-items: stretch;
-        margin: .3rem 0 1.2rem;}
-.paso {flex: 1 1 150px; background: var(--blanco); border: 1px solid var(--linea);
-       border-radius: 6px; padding: .75rem .85rem; position: relative;}
-.paso b {display: block; font-size: .9rem; color: var(--tinta);}
-.paso span {font-size: .8rem; color: var(--suave); line-height: 1.4;}
-.paso .k {font-family: 'Fraunces', serif; color: var(--acento); font-size: .85rem;}
+/* ---------- flujo del modelo ---------- */
+.flujo {display: grid; grid-template-columns: repeat(6, 1fr);
+        border: 1px solid var(--linea); border-radius: 6px; overflow: hidden;
+        margin: .3rem 0 2.4rem;}
+@media (max-width: 1000px) {.flujo {grid-template-columns: repeat(2, 1fr);}}
+.paso {padding: 1rem 1.05rem 1.1rem; background: var(--panel); position: relative;}
+.paso + .paso {border-left: 1px solid var(--linea);}
+.paso .k {font: 500 .7rem var(--mono); color: var(--fuego); letter-spacing: .08em;}
+.paso b {display: block; font-size: .92rem; color: var(--tinta); font-weight: 600;
+         margin: .45rem 0 .3rem;}
+.paso span {font-size: .8rem; color: var(--suave); line-height: 1.45;}
 
-.pie {color: var(--suave); font-size: .8rem; margin-top: 3.4rem;
-      border-top: 1px solid var(--linea); padding-top: 1rem;
+.ficha {display: grid; grid-template-columns: auto 1fr; gap: .45rem 1.2rem;
+        margin: 0;}
+.ficha dt {font: 400 .74rem var(--mono); color: var(--tenue);
+           text-transform: uppercase; letter-spacing: .06em; padding-top: .1rem;}
+.ficha dd {margin: 0; color: var(--tinta); font: 400 .86rem var(--mono);}
+
+.pie {color: var(--tenue); font-size: .76rem; margin-top: 5rem;
+      border-top: 1px solid var(--linea); padding-top: 1.1rem;
       display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;}
+.pie b {color: var(--suave); font-weight: 500;}
+
+/* ---------- widgets de Streamlit ---------- */
 div[data-testid="stDataFrame"] {border: 1px solid var(--linea); border-radius: 6px;}
-div[data-testid="stExpander"] details {border-color: var(--linea);
-                                       background: var(--blanco);}
+div[data-testid="stExpander"] details {border: 1px solid var(--linea) !important;
+                                       background: var(--panel); border-radius: 6px;}
+div[data-testid="stExpander"] summary {font-size: .86rem; color: var(--suave);}
+div[data-testid="stExpander"] summary:hover {color: var(--tinta);}
+div[data-baseweb="select"] > div {background: var(--panel); border-color: var(--linea2);
+                                  border-radius: 6px;}
+label[data-testid="stWidgetLabel"] p {font: 500 .7rem var(--mono) !important;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--tenue) !important;}
+div[data-testid="stDeckGlJsonChart"], iframe {border-radius: 6px;}
+div[data-testid="stDeckGlJsonChart"] {border: 1px solid var(--linea);}
+div[data-testid="stSlider"] div[data-testid="stSliderThumbValue"] {
+  font-family: var(--mono); color: var(--fuego);}
 </style>
 """, unsafe_allow_html=True)
 
@@ -277,21 +365,32 @@ def corto(nombre: str) -> str:
     return CORTOS.get(nombre, nombre)
 
 
-def seccion(n: str, ancla: str, titulo: str, sub: str) -> None:
-    """Encabezado numerado de una sección."""
-    st.markdown(f"<div class='seccion aparece' id='{ancla}'><div class='num'>"
-                f"{n}</div><h2>{titulo}</h2><p class='sub'>{sub}</p></div>",
-                unsafe_allow_html=True)
+def chip(texto: str, color: str) -> str:
+    """Etiqueta de nivel: texto del color sobre un fondo tenue del mismo."""
+    return (f"<span class='chip' style='color:{color};background:{color}1F;"
+            f"border:1px solid {color}55'>{texto}</span>")
+
+
+def seccion(n: str, ancla: str, etiqueta: str, titulo: str, sub: str) -> None:
+    """Encabezado de sección: rótulo monoespaciado, título y bajada."""
+    st.markdown(f"<div class='sec aparece' id='{ancla}'><div class='sec-et'>"
+                f"<b>{n}</b>{etiqueta}</div><h2>{titulo}</h2>"
+                f"<p class='sub'>{sub}</p></div>", unsafe_allow_html=True)
 
 
 def tema_altair(grafico: alt.Chart) -> alt.Chart:
-    """Estilo común de los gráficos: ejes mínimos, tipografía de la página."""
+    """Estilo común de los gráficos: oscuro, ejes mínimos, cifras en mono."""
     return (grafico.configure_view(stroke=None)
-            .configure(background="transparent", font="Inter")
-            .configure_axis(labelColor=SUAVE, titleColor=SUAVE, gridColor=LINEA,
-                            domainColor=LINEA, tickColor=LINEA, labelFontSize=11,
-                            titleFontSize=11, titleFontWeight=500)
-            .configure_legend(labelColor=SUAVE, titleColor=SUAVE))
+            .configure(background="transparent", font="Geist")
+            .configure_axis(labelColor=SUAVE, titleColor=TENUE, gridColor=GRILLA,
+                            domainColor=EJE, tickColor=EJE, labelFontSize=11,
+                            labelFont="Geist Mono", titleFontSize=11,
+                            titleFontWeight=400, titlePadding=10)
+            .configure_legend(labelColor=SUAVE, titleColor=SUAVE,
+                              labelFont="Geist", labelFontSize=12,
+                              symbolType="square", symbolSize=80,
+                              columnPadding=22)
+            .configure_title(color=TINTA, font="Geist"))
 
 
 def png_url(rgba: np.ndarray, escala: int = 2) -> str:
@@ -301,6 +400,9 @@ def png_url(rgba: np.ndarray, escala: int = 2) -> str:
     buf = io.BytesIO()
     im.save(buf, format="PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+TIERRA = (30, 33, 39, 255)   # tierra analizada en los mapas chicos
 
 
 # ------------------------------------------------------------------ datos
@@ -379,13 +481,25 @@ def provincias_geo() -> dict:
 def mapa_chico(t_idx: int, _hist: dict, mascara: np.ndarray) -> str:
     """Mapa chico de los focos observados en un mes (PNG en data URL)."""
     rgba = np.zeros(mascara.shape + (4,), dtype=np.uint8)
-    rgba[mascara] = (226, 218, 205, 255)                # tierra analizada
+    rgba[mascara] = TIERRA
     sel = _hist["t"] == t_idx
     ff, cc = _hist["f"][sel], _hist["c"][sel]
     for df_, dc in ((0, 0), (1, 0), (0, 1), (1, 1)):    # puntos de 2 × 2
         rgba[np.clip(ff + df_, 0, mascara.shape[0] - 1),
-             np.clip(cc + dc, 0, mascara.shape[1] - 1)] = (127, 29, 29, 255)
+             np.clip(cc + dc, 0, mascara.shape[1] - 1)] = (255, 122, 52, 255)
     return png_url(rgba, escala=2)
+
+
+@st.cache_data
+def mapa_chico_pronostico(_df: pd.DataFrame, mes: str,
+                          mascara: np.ndarray) -> str:
+    """Mapa chico del pronóstico, con la misma escala de color que el grande."""
+    base = np.zeros(mascara.shape + (4,), dtype=np.float32)
+    base[mascara] = TIERRA
+    color = colorear(_df.r.to_numpy()).astype(np.float32)
+    a = color[:, 3:4] / 255
+    base[_df.f, _df.c, :3] = color[:, :3] * a + base[_df.f, _df.c, :3] * (1 - a)
+    return png_url(base.astype(np.uint8), escala=4)
 
 
 @st.cache_data
@@ -439,36 +553,38 @@ def focos_24h() -> tuple[pd.DataFrame, str | None]:
 
 
 def capas_base(rotulos: bool = True) -> list[pdk.Layer]:
-    """Límites provinciales y rótulos de localidades."""
+    """Límites provinciales y rótulos de localidades (para mapa oscuro)."""
     capas = [pdk.Layer("GeoJsonLayer", provincias_geo(), stroked=True,
-                       filled=False, get_line_color=[27, 26, 23, 70],
+                       filled=False, get_line_color=[255, 255, 255, 46],
                        line_width_min_pixels=1)]
     if rotulos:
         rot = pd.DataFrame([{"nombre": corto(n), "lat": la, "lon": lo}
                             for n, _, la, lo in LOCALIDADES if n in ROTULOS])
         capas += [
             pdk.Layer("ScatterplotLayer", data=rot, get_position="[lon, lat]",
-                      get_radius=1, radius_min_pixels=2.5,
-                      get_fill_color=[27, 26, 23, 220]),
+                      get_radius=1, radius_min_pixels=2,
+                      get_fill_color=[236, 234, 230, 200]),
             pdk.Layer("TextLayer", data=rot, get_position="[lon, lat]",
                       get_text="nombre", get_size=12,
-                      get_color=[27, 26, 23, 230], get_pixel_offset=[7, 0],
+                      get_color=[236, 234, 230, 220], get_pixel_offset=[7, 0],
                       get_text_anchor="'start'",
                       get_alignment_baseline="'center'",
-                      font_family=pdk.types.String("Inter, sans-serif"),
+                      font_family=pdk.types.String("Geist, Inter, sans-serif"),
                       character_set=pdk.types.String(CARACTERES),
                       font_settings={"sdf": True}, outline_width=4,
-                      outline_color=[247, 244, 238, 235])]
+                      outline_color=[11, 12, 14, 235])]
     return capas
 
 
 TOOLTIP = {"html": "<div style='font-weight:600'>{titulo}</div>"
-                   "<div style='color:#6B645A;margin-top:2px'>{detalle}</div>",
-           "style": {"backgroundColor": "#FFFFFF", "color": "#1B1A17",
-                     "border": "1px solid #E4DED3", "borderRadius": "6px",
-                     "padding": "8px 10px", "fontSize": "13px",
-                     "fontFamily": "Inter, sans-serif",
-                     "boxShadow": "0 8px 20px -12px rgba(0,0,0,.35)"}}
+                   "<div style='color:#9298A2;margin-top:3px;"
+                   "font-family:Geist Mono,monospace;font-size:12px'>{detalle}</div>",
+           "style": {"backgroundColor": "#181B20", "color": "#ECEAE6",
+                     "border": "1px solid rgba(255,255,255,.14)",
+                     "borderRadius": "6px", "padding": "9px 11px",
+                     "fontSize": "13px", "fontFamily": "Geist, sans-serif",
+                     "boxShadow": "0 12px 30px -12px rgba(0,0,0,.7)"}}
+MAPA_BASE = pdk.map_styles.CARTO_DARK_NO_LABELS
 
 # ------------------------------------------------------------------ cálculos
 df, meta = riesgo_actual()
@@ -483,6 +599,7 @@ mismo_mes = serie[(serie.m == meta["mes_num"]) & (serie.anio <= 2025)]
 esperadas = float(df.prob.sum())               # zonas que se espera con foco
 prom_mes = float(mismo_mes.zonas.mean())
 max_mes = mismo_mes.loc[mismo_mes.zonas.idxmax()]
+veces_azar = met.get("pr_auc", 0) / max(met.get("tasa_pos", 1), 1e-9)
 
 zonas = (alto.groupby(["localidad", "provincia"])
          .agg(celdas=("prob", "size"), maximo=("prob", "max"),
@@ -494,69 +611,154 @@ top3 = [corto(l) for l in zonas.localidad.head(3)]
 # ------------------------------------------------------------------ portada
 st.markdown(f"""
 <div class="nav">
-  <div class="marca">Patagon<b>IA</b></div>
+  <div class="marca"><span class="glifo"></span><span>Patagon<b>IA</b></span></div>
   <div class="nav-links">
-    <a href="#tu-zona">Tu zona</a><a href="#mapa">Mapa</a>
+    <a href="#mapa">Mapa</a><a href="#tu-zona">Tu localidad</a>
     <a href="#cuando">Cuándo</a><a href="#maquina">Máquina del tiempo</a>
-    <a href="#alertas">Alertas</a><a href="#ia1">De IA 1 a IA 2</a>
+    <a href="#alertas">Alertas</a><a href="#proyecto">El proyecto</a>
     <a href="#modelo">Cómo funciona</a>
   </div>
-  <div class="vivo"><i></i>Alertas activas · revisa el satélite cada hora</div>
+  <div class="estado"><i></i>Alertas activas · satélite cada 1 h</div>
 </div>
-<div class="franja">Herramienta académica de apoyo: <b>no reemplaza al
-Servicio Nacional de Manejo del Fuego</b>. Ante un incendio, llamá al
-<b>911</b>.</div>
 """, unsafe_allow_html=True)
 
 ancho_max = max(esperadas, prom_mes, float(max_mes.zonas))
 st.markdown(f"""
 <div class="hero">
   <div class="aparece">
-    <div class="antetitulo">Pronóstico de {mes_largo}</div>
+    <div class="ante">Pronóstico · {meta['mes_texto']} {meta['anio']}</div>
     <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra cerca de
     <em>{top3[0]}</em>, <em>{top3[1]}</em> y <em>{top3[2]}</em>.</h1>
     <p class="bajada">Una red neuronal convolucional mira dónde hubo fuego el
     último mes y la historia de cada lugar, y estima la probabilidad de que
-    aparezca al menos un foco en cada zona de ~11 km de la Patagonia argentina.
-    Cuando el satélite detecta un foco, un bot avisa por Telegram.</p>
+    aparezca <b>al menos un foco</b> en cada zona de ~11 km de la Patagonia
+    argentina. Cuando el satélite detecta uno, un bot avisa por Telegram.</p>
+    <div class="aviso"><span class="tag">Académico</span><span>No reemplaza
+    al <b>Servicio Nacional de Manejo del Fuego</b>. Ante un incendio, llamá
+    al <b>911</b>.</span></div>
   </div>
-  <div class="contraste aparece d2">
-    <div class="rot">Zonas con focos en {meta['mes_texto']}</div>
+  <div class="comparar aparece d2">
+    <div class="rotulo">Zonas con focos en {meta['mes_texto']}</div>
     <div class="fila-barra"><span>Pronóstico {meta['anio']}</span>
-      <div class="b"><span style="width:{esperadas / ancho_max * 100:.0f}%;background:{ACENTO}"></span></div>
+      <div class="b"><span style="width:{esperadas / ancho_max * 100:.0f}%;background:{FUEGO}"></span></div>
       <span class="v">{num(esperadas)}</span></div>
     <div class="fila-barra"><span>Promedio 2012-25</span>
-      <div class="b"><span style="width:{prom_mes / ancho_max * 100:.0f}%;background:#A8A29E"></span></div>
+      <div class="b"><span style="width:{prom_mes / ancho_max * 100:.0f}%;background:{NEUTRO_2}"></span></div>
       <span class="v">{num(prom_mes)}</span></div>
     <div class="fila-barra"><span>Máximo ({int(max_mes.anio)})</span>
-      <div class="b"><span style="width:{max_mes.zonas / ancho_max * 100:.0f}%;background:#D6CCBA"></span></div>
+      <div class="b"><span style="width:{max_mes.zonas / ancho_max * 100:.0f}%;background:{NEUTRO}"></span></div>
       <span class="v">{num(max_mes.zonas)}</span></div>
     <p>El modelo espera unas {num(esperadas)} zonas con al menos un foco,
     {'por debajo' if esperadas < prom_mes else 'por encima'} de lo habitual
-    para {meta['mes_texto']}. Es la suma de las probabilidades de las
+    para {meta['mes_texto']}: es la suma de las probabilidades de las
     {num(len(df))} zonas analizadas.</p>
   </div>
 </div>
 <div class="cifras aparece d3">
   <div class="cifra"><div class="n">{num(len(alto))}</div>
-    <div class="t">zonas en riesgo alto este mes ({pct(len(alto) / len(df), 0)}
-    del territorio analizado)</div></div>
-  <div class="cifra"><div class="n">{pct(met.get('recall', 0), 0)}</div>
-    <div class="t">de las zonas con focos en 2024-2026 estaban marcadas en
-    riesgo alto el mes anterior</div></div>
-  <div class="cifra"><div class="n">{num(met.get('pr_auc', 0) / max(met.get('tasa_pos', 1), 1e-9), 0)}×</div>
+    <div class="t">zonas en riesgo alto este mes, el {pct(len(alto) / len(df), 0)}
+    del territorio analizado</div></div>
+  <div class="cifra"><div class="n">{num(met.get('recall', 0) * 100)}<small>%</small></div>
+    <div class="t">de las zonas con fuego en 2024-2026 estaban marcadas en riesgo
+    alto el mes anterior</div></div>
+  <div class="cifra"><div class="n">{num(veces_azar)}<small>×</small></div>
     <div class="t">mejor que el azar para ordenar las zonas por riesgo
     (PR-AUC {num(met.get('pr_auc', 0), 2)})</div></div>
   <div class="cifra"><div class="n">{num(serie.focos.sum())}</div>
-    <div class="t">detecciones satelitales 2012-2026 detrás del modelo, en
-    {num(len(df))} zonas</div></div>
+    <div class="t">detecciones satelitales 2012-2026 detrás del modelo</div></div>
 </div>
 """, unsafe_allow_html=True)
 
+# ------------------------------------------------------------------ mapa
+st.markdown("<div id='mapa' style='scroll-margin-top:4.5rem;height:2.2rem'></div>",
+            unsafe_allow_html=True)
+col_mapa, col_lado = st.columns([2.55, 1], gap="large")
+with col_lado:
+    st.markdown(f"""<div class="leyenda"><div class="rotulo">Riesgo de foco este mes</div>
+  <div class="barra" style="background:{degradado_css()}"></div>
+  <div class="marcas"><span>Moderado</span><span>Alto</span><span>Muy alto</span></div>
+</div>""", unsafe_allow_html=True)
+    hay_focos = bool(len(focos))
+    ver_focos = st.toggle(
+        f"Focos de las últimas 24 h ({num(len(focos))})" if hay_focos
+        else "Focos de las últimas 24 h (sin datos)",
+        value=hay_focos, disabled=not hay_focos)
+    provs = ["Todas las provincias"] + sorted(zonas.provincia.unique())
+    prov = st.selectbox("Zonas a vigilar", provs)
+    vista = zonas if prov == provs[0] else zonas[zonas.provincia == prov]
+    vista = vista.reset_index(drop=True)
+    opciones = ["Toda la Patagonia"] + [
+        f"{corto(r.localidad)} · {r.provincia}" for r in vista.itertuples()]
+    foco_sel = st.selectbox("Acercar el mapa a", opciones,
+                            key=f"acercar_{prov}")
+    elegida = (vista.iloc[opciones.index(foco_sel) - 1]
+               if foco_sel != opciones[0] else None)
+    tope = max(int(vista.celdas.max()) if len(vista) else 1, 1)
+    filas_z = "".join(
+        f"<div class='zona'><span class='k'>{k + 1:02d}</span><div>"
+        f"<div class='nom'>{corto(r.localidad)} <span class='prov'>· "
+        f"{r.provincia}</span></div><div class='bar'><span style='width:"
+        f"{r.celdas / tope * 100:.0f}%'></span></div></div>"
+        f"<div class='val'>{num(r.celdas)}<small>máx {pct(r.maximo, 0)}"
+        f"</small></div></div>"
+        for k, r in enumerate(vista.head(25).itertuples()))
+    st.markdown(f"<div class='nota' style='margin-top:.2rem'>Zonas de ~11 km "
+                f"en riesgo alto, agrupadas por la localidad más cercana.</div>"
+                f"<div class='zonas'>{filas_z}</div>", unsafe_allow_html=True)
+
+with col_mapa:
+    capas = [
+        pdk.Layer("BitmapLayer", image=pdk.types.String(meta["imagen"]),
+                  bounds=meta["caja"]),
+        pdk.Layer("PolygonLayer", data=[{
+            "poligono": FLARING, "titulo": "Zona excluida del modelo",
+            "detalle": "Flaring petrolero de Vaca Muerta: el satélite ve las "
+                       "antorchas de gas, no incendios."}],
+            get_polygon="poligono", get_fill_color=[146, 152, 162, 16],
+            get_line_color=[146, 152, 162, 110], line_width_min_pixels=1,
+            stroked=True, pickable=True),
+        pdk.Layer("ScatterplotLayer", data=df[["lat", "lon", "titulo",
+                                               "detalle"]],
+                  get_position="[lon, lat]", get_radius=5600,
+                  get_fill_color=[0, 0, 0, 1], pickable=True),
+    ] + capas_base()
+    if ver_focos and hay_focos:
+        capas += [
+            pdk.Layer("ScatterplotLayer", data=focos,
+                      get_position="[longitude, latitude]", get_radius=9000,
+                      radius_min_pixels=9, get_fill_color=[76, 201, 240, 45]),
+            pdk.Layer("ScatterplotLayer", data=focos,
+                      get_position="[longitude, latitude]", get_radius=3000,
+                      radius_min_pixels=4, get_fill_color=[76, 201, 240, 255],
+                      get_line_color=[11, 12, 14, 255], stroked=True,
+                      line_width_min_pixels=1.5, pickable=True)]
+    if elegida is not None:
+        vista_mapa = pdk.ViewState(latitude=float(elegida.lat),
+                                   longitude=float(elegida.lon), zoom=6.6,
+                                   transition_duration=900)
+        capas.append(pdk.Layer(
+            "ScatterplotLayer",
+            data=[{"lat": float(elegida.lat), "lon": float(elegida.lon)}],
+            get_position="[lon, lat]", get_radius=32000, filled=False,
+            stroked=True, get_line_color=[236, 234, 230, 230],
+            line_width_min_pixels=1.5))
+    else:
+        vista_mapa = pdk.ViewState(latitude=-46.8, longitude=-67.4, zoom=4.25,
+                                   min_zoom=3.5, transition_duration=900)
+    st.pydeck_chart(pdk.Deck(layers=capas, map_style=MAPA_BASE,
+                             initial_view_state=vista_mapa, tooltip=TOOLTIP),
+                    height=640, width="stretch")
+    st.markdown("<p class='nota' style='margin-top:.4rem'>Pasá el mouse por el "
+                "mapa para ver el riesgo de cada zona. El recuadro gris del "
+                "norte es Vaca Muerta, excluida por el flaring petrolero."
+                + (" Puntos celestes: focos detectados por el satélite en las "
+                   "últimas 24 h." if ver_focos and hay_focos else "")
+                + "</p>", unsafe_allow_html=True)
+
 # ------------------------------------------------------------------ tu zona
-seccion("01", "tu-zona", "Tu zona",
-        f"Elegí una localidad y mirá cómo viene el riesgo a {RADIO_KM} km a la "
-        "redonda, qué tan seguido hubo fuego ahí y en qué época del año.")
+seccion("01", "tu-zona", "Tu localidad", "¿Cómo viene tu zona?",
+        f"Elegí una localidad y mirá el riesgo a {RADIO_KM} km a la redonda, "
+        "qué tan seguido hubo fuego ahí y en qué época del año.")
 nombres = sorted({n for n, *_ in LOCALIDADES})
 
 
@@ -574,7 +776,7 @@ def localidad_mas_expuesta(_df: pd.DataFrame, mes: str) -> str:
 
 
 por_defecto = localidad_mas_expuesta(df, meta["mes"])
-z1, z2 = st.columns([1, 2.2], gap="large")
+z1, z2 = st.columns([1, 2.3], gap="large")
 with z1:
     elegida_loc = st.selectbox("Localidad", nombres,
                                index=nombres.index(por_defecto),
@@ -589,14 +791,13 @@ with z1:
         niv = nivel_de(float(peor.r))
         n_alto = int((cerca.r >= 1).sum())
         st.markdown(f"""
-<div class="tarjeta aparece">
-  <div class="nota">{corto(elegida_loc)}, {prov0} · {num(len(cerca))} zonas a
-  {RADIO_KM} km</div>
-  <div style="display:flex;align-items:baseline;gap:.6rem;margin:.5rem 0">
-    <span class="dato">{pct(float(peor.prob), 0)}</span>
-    <span class="chip" style="background:{COLOR_NIVEL[niv]}">{niv}</span></div>
-  <p style="margin:0">Riesgo de la zona más expuesta este mes.
-  {('<b>' + num(n_alto) + ' zonas</b> en riesgo alto alrededor.') if n_alto else
+<div class="panel aparece">
+  <div class="rotulo">{corto(elegida_loc)}, {prov0} · {num(len(cerca))} zonas</div>
+  <div style="display:flex;align-items:center;gap:.7rem;margin:.9rem 0 .7rem">
+    <span class="lectura">{num(float(peor.prob) * 100)}<span style="font-size:1.4rem;color:{SUAVE}">%</span></span>
+    {chip(niv, COLOR_NIVEL[niv])}</div>
+  <p style="margin:0">Riesgo de la zona más expuesta a {RADIO_KM} km este mes.
+  {('<b>' + num(n_alto) + (' zonas' if n_alto > 1 else ' zona') + '</b> en riesgo alto alrededor.') if n_alto else
    'Ninguna zona cercana está en riesgo alto.'}</p>
 </div>""", unsafe_allow_html=True)
     else:
@@ -618,134 +819,39 @@ with z2:
                         f"<b>{MESES[ultimo.month - 1]} de {ultimo.year}</b>."
                         if pd.notna(ultimo) else
                         f"Sin focos registrados a {RADIO_KM} km desde 2012.")
-        g1 = alt.Chart(por_anio).mark_bar(color="#A8A29E", width=14).encode(
+        g1 = alt.Chart(por_anio).mark_bar(color=NEUTRO_2, width=12,
+                                          cornerRadiusTopLeft=1,
+                                          cornerRadiusTopRight=1).encode(
             x=alt.X("anio:O", title=None, axis=alt.Axis(labelAngle=0,
-                    values=[2012, 2015, 2018, 2021, 2024, 2025])),
+                    values=[2012, 2015, 2018, 2021, 2024])),
             y=alt.Y("zonas:Q", title="zonas-mes con foco"),
             tooltip=[alt.Tooltip("anio:O", title="Año"),
                      alt.Tooltip("zonas:Q", title="Zonas-mes con foco")]
-        ).properties(height=190, title=alt.Title(
-            "Por año", anchor="start", fontSize=12, color=TINTA,
-            fontWeight=600))
-        g2 = alt.Chart(por_mes).mark_bar(width=14).encode(
+        ).properties(height=200)
+        g2 = alt.Chart(por_mes).mark_bar(width=12, cornerRadiusTopLeft=1,
+                                         cornerRadiusTopRight=1).encode(
             x=alt.X("mes:N", sort=MES_CORTO, title=None,
                     axis=alt.Axis(labelAngle=0)),
             y=alt.Y("zonas:Q", title="promedio por año"),
-            color=alt.condition("datum.actual", alt.value(ACENTO),
-                                alt.value("#D6CCBA")),
+            color=alt.condition("datum.actual", alt.value(FUEGO),
+                                alt.value(NEUTRO)),
             tooltip=[alt.Tooltip("mes:N", title="Mes"),
                      alt.Tooltip("zonas:Q", title="Zonas con foco (prom.)",
                                  format=".1f")]
-        ).properties(height=190, title=alt.Title(
-            "Época del año (en naranja, este mes)", anchor="start",
-            fontSize=12, color=TINTA, fontWeight=600))
+        ).properties(height=200)
         g1c, g2c = st.columns(2, gap="medium")
-        g1c.altair_chart(tema_altair(g1), use_container_width=True)
-        g2c.altair_chart(tema_altair(g2), use_container_width=True)
+        g1c.markdown("<p class='tit-graf'>Por año</p>", unsafe_allow_html=True)
+        g1c.altair_chart(tema_altair(g1), width="stretch")
+        g2c.markdown(f"<p class='tit-graf'>Época del año <span style='color:"
+                     f"{FUEGO};font-weight:400'>· {MESES[meta['mes_num'] - 1]}"
+                     f"</span></p>", unsafe_allow_html=True)
+        g2c.altair_chart(tema_altair(g2), width="stretch")
         st.markdown(f"<p class='nota'>{texto_ultimo} Historia 2012-2025 de las "
                     f"zonas a {RADIO_KM} km de {corto(elegida_loc)}.</p>",
                     unsafe_allow_html=True)
 
-# ------------------------------------------------------------------ mapa
-seccion("02", "mapa", "Mapa de riesgo",
-        "Cuanto más oscuro, más probable que haya un foco este mes. Pasá el "
-        "mouse para ver cada zona; elegí una del ranking para acercarte.")
-
-if "vuelta" not in st.session_state:
-    st.session_state.vuelta = 0
-clave_ranking = f"ranking_{st.session_state.vuelta}"
-seleccion = st.session_state.get(clave_ranking)
-fila_sel = (seleccion.selection.rows[0]
-            if seleccion and seleccion.selection.rows else None)
-
-col_mapa, col_rank = st.columns([2.35, 1], gap="large")
-with col_rank:
-    st.markdown("<b>Zonas a vigilar</b><p class='nota' style='margin:.2rem 0 "
-                ".6rem'>Zonas en riesgo alto agrupadas por la localidad más "
-                "cercana.</p>", unsafe_allow_html=True)
-    provs = ["Todas las provincias"] + sorted(zonas.provincia.unique())
-    prov = st.selectbox("Provincia", provs, label_visibility="collapsed",
-                        on_change=lambda: st.session_state.update(
-                            vuelta=st.session_state.vuelta + 1))
-    vista = zonas if prov == provs[0] else zonas[zonas.provincia == prov]
-    vista = vista.reset_index(drop=True)
-    st.dataframe(pd.DataFrame({
-        "Cerca de": vista.localidad.map(corto), "Provincia": vista.provincia,
-        "Zonas": vista.celdas,
-        "Máximo": vista.maximo.map(lambda p: pct(p, 0))}),
-        hide_index=True, use_container_width=True, height=470,
-        on_select="rerun", selection_mode="single-row", key=clave_ranking,
-        column_config={"Zonas": st.column_config.NumberColumn(
-            help="Zonas de ~11 km en riesgo alto")})
-    elegida = (vista.iloc[fila_sel] if fila_sel is not None
-               and fila_sel < len(vista) else None)
-    if elegida is not None and st.button("← Ver toda la Patagonia",
-                                         use_container_width=True):
-        st.session_state.vuelta += 1
-        st.rerun()
-
-with col_mapa:
-    b1, b2 = st.columns([1, 1])
-    with b1:
-        st.markdown(f"""<div class="leyenda">
-  <div class="barra" style="background:{degradado_css()}"></div>
-  <div class="marcas"><span style="left:0;transform:none">Moderado</span>
-  <span style="left:32%">Alto</span><span style="left:79%">Muy alto</span></div>
-</div>""", unsafe_allow_html=True)
-    with b2:
-        hay_focos = bool(len(focos))
-        ver_focos = st.toggle(
-            f"Focos de las últimas 24 h ({num(len(focos))})" if hay_focos
-            else "Focos de las últimas 24 h (sin focos)",
-            value=hay_focos, disabled=not hay_focos)
-    capas = [
-        pdk.Layer("BitmapLayer", image=pdk.types.String(meta["imagen"]),
-                  bounds=meta["caja"]),
-        pdk.Layer("PolygonLayer", data=[{
-            "poligono": FLARING, "titulo": "Zona excluida del modelo",
-            "detalle": "Flaring petrolero de Vaca Muerta: el satélite ve las "
-                       "antorchas de gas, no incendios."}],
-            get_polygon="poligono", get_fill_color=[107, 100, 90, 25],
-            get_line_color=[107, 100, 90, 120], line_width_min_pixels=1,
-            stroked=True, pickable=True),
-        pdk.Layer("ScatterplotLayer", data=df[["lat", "lon", "titulo",
-                                               "detalle"]],
-                  get_position="[lon, lat]", get_radius=5600,
-                  get_fill_color=[0, 0, 0, 1], pickable=True),
-    ] + capas_base()
-    if ver_focos and hay_focos:
-        capas += [
-            pdk.Layer("ScatterplotLayer", data=focos,
-                      get_position="[longitude, latitude]", get_radius=9000,
-                      radius_min_pixels=9, get_fill_color=[37, 99, 235, 50]),
-            pdk.Layer("ScatterplotLayer", data=focos,
-                      get_position="[longitude, latitude]", get_radius=3000,
-                      radius_min_pixels=4, get_fill_color=[37, 99, 235, 255],
-                      get_line_color=[255, 255, 255, 255], stroked=True,
-                      line_width_min_pixels=1.5, pickable=True)]
-    if elegida is not None:
-        vista_mapa = pdk.ViewState(latitude=float(elegida.lat),
-                                   longitude=float(elegida.lon), zoom=6.6,
-                                   transition_duration=900)
-        capas.append(pdk.Layer(
-            "ScatterplotLayer",
-            data=[{"lat": float(elegida.lat), "lon": float(elegida.lon)}],
-            get_position="[lon, lat]", get_radius=32000, filled=False,
-            stroked=True, get_line_color=[27, 26, 23, 255],
-            line_width_min_pixels=2))
-    else:
-        vista_mapa = pdk.ViewState(latitude=-46.8, longitude=-67.4, zoom=4.25,
-                                   min_zoom=3.5, transition_duration=900)
-    st.pydeck_chart(pdk.Deck(layers=capas,
-                             map_style=pdk.map_styles.LIGHT_NO_LABELS,
-                             initial_view_state=vista_mapa, tooltip=TOOLTIP),
-                    height=600, use_container_width=True)
-    if ver_focos and hay_focos:
-        st.markdown("<p class='nota'>Puntos azules: focos detectados por el "
-                    "satélite en las últimas 24 h.</p>", unsafe_allow_html=True)
-
 # ------------------------------------------------------------------ cuándo
-seccion("03", "cuando", "¿Cuándo se quema la Patagonia?",
+seccion("02", "cuando", "Estacionalidad", "¿Cuándo se quema la Patagonia?",
         "Antes de mirar el gráfico: ¿en qué mes creés que el satélite detecta "
         "más focos?")
 respuesta = st.segmented_control("Tu respuesta", MES_CORTO,
@@ -755,71 +861,90 @@ prom = serie[serie.anio <= 2025].groupby("m").agg(
 prom["mes"] = prom.m.map(lambda k: MES_CORTO[k - 1])
 mes_max = prom.loc[prom.focos.idxmax(), "mes"]
 mes_max_z = prom.loc[prom.zonas.idxmax(), "mes"]
+c1, c2 = st.columns([1.5, 1], gap="large")
 if respuesta is None:
-    st.markdown("<p class='nota'>Elegí un mes para ver la respuesta.</p>",
-                unsafe_allow_html=True)
+    fantasma = prom.assign(alto=1.0)
+    with c1:
+        g = alt.Chart(fantasma).mark_bar(width=28, color=PANEL,
+                                         stroke=EJE, strokeDash=[3, 3],
+                                         cornerRadius=1).encode(
+            x=alt.X("mes:N", sort=MES_CORTO, title=None,
+                    axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("alto:Q", title=None, axis=None))
+        st.altair_chart(tema_altair(g.properties(height=220)), width="stretch")
+    with c2:
+        st.markdown("<div class='panel'><div class='rotulo'>Esperando tu "
+                    "respuesta</div><p style='margin:.6rem 0 0'>Elegí un mes "
+                    "arriba. Después te mostramos cuántos focos detecta el "
+                    "satélite en cada mes y por qué la respuesta tiene "
+                    "trampa.</p></div>", unsafe_allow_html=True)
 else:
     acerto = respuesta == mes_max
     prom["tu"] = prom.mes == respuesta
-    c1, c2 = st.columns([1.5, 1], gap="large")
     with c1:
         base = alt.Chart(prom).encode(
             x=alt.X("mes:N", sort=MES_CORTO, title=None,
                     axis=alt.Axis(labelAngle=0)))
-        barras = base.mark_bar(width=26).encode(
+        barras = base.mark_bar(width=28, cornerRadiusTopLeft=1,
+                               cornerRadiusTopRight=1).encode(
             y=alt.Y("focos:Q", title="detecciones por mes (promedio 2012-25)",
                     axis=alt.Axis(labelExpr="replace(format(datum.value, ',.0f'), ',', '.')")),
-            color=alt.condition("datum.tu", alt.value(ACENTO),
-                                alt.value("#D6CCBA")),
+            color=alt.condition("datum.tu", alt.value(FUEGO),
+                                alt.value(NEUTRO)),
             tooltip=[alt.Tooltip("mes:N", title="Mes"),
                      alt.Tooltip("focos:Q", title="Detecciones", format=",.0f"),
                      alt.Tooltip("zonas:Q", title="Zonas con foco",
                                  format=".0f")])
-        linea = base.mark_line(color=TINTA, strokeWidth=2,
-                               point=alt.OverlayMarkDef(color=TINTA)).encode(
+        linea = base.mark_line(color=TINTA, strokeWidth=1.5,
+                               point=alt.OverlayMarkDef(color=TINTA, size=28)
+                               ).encode(
             y=alt.Y("zonas:Q", title="zonas con foco (línea)"))
         st.altair_chart(tema_altair((barras + linea).resolve_scale(
-            y="independent").properties(height=300)), use_container_width=True)
+            y="independent").properties(height=300)), width="stretch")
     with c2:
         st.markdown(f"""
-<div class="tarjeta aparece">
-  <h3>{'¡Bien!' if acerto else 'Casi.'} El pico de detecciones es en
+<div class="panel aparece">
+  <div class="rotulo" style="color:{FUEGO if acerto else SUAVE}">{'Correcto' if acerto else 'Casi'}</div>
+  <h3 style="font-size:1.15rem;margin-top:.45rem">El pico de detecciones es en
   {MESES[MES_CORTO.index(mes_max)]}.</h3>
-  <p>Pero hay <b>dos temporadas</b> distintas, y se ven al comparar las barras
-  (cuántos focos) con la línea (cuántas zonas):</p>
-  <ul>
+  <p>Pero hay <b>dos temporadas</b>, y se ven al comparar las barras (cuántos
+  focos) con la línea (cuántas zonas):</p>
+  <ul style="padding-left:1rem">
     <li><b>Verano (dic-feb):</b> pocas zonas con muchísimos focos. Son
     incendios grandes, que arden durante días.</li>
     <li><b>Fin de invierno (ago-sep):</b> la mayor cantidad de zonas distintas
     con algún foco ({MESES[MES_CORTO.index(mes_max_z)]} es el pico), en general
     quemas chicas y agrícolas.</li>
   </ul>
-  <p class="nota">Por eso el modelo predice "al menos un foco por zona" y no
-  la cantidad: una sola zona puede tener cientos de detecciones.</p>
+  <p class="nota" style="margin-bottom:0">Por eso el modelo predice "al menos
+  un foco por zona" y no la cantidad: una sola zona puede tener cientos de
+  detecciones.</p>
 </div>""", unsafe_allow_html=True)
 
-st.markdown("<b style='font-size:.95rem'>Quince años de focos, mes a mes</b>"
-            "<p class='nota' style='margin:.15rem 0 .5rem'>Arrastrá sobre el "
-            "gráfico para acercar un período. Los colores muestran con qué "
-            "años se entrenó, se eligió y se midió el modelo.</p>",
-            unsafe_allow_html=True)
+st.markdown("<div style='height:1.6rem'></div><p class='tit-graf'>Quince años "
+            "de focos, mes a mes</p><p class='nota' style='margin:.2rem 0 "
+            ".4rem'>Arrastrá sobre el gráfico para acercar un período. El "
+            "color indica con qué años se entrenó, se eligió y se midió el "
+            "modelo.</p>", unsafe_allow_html=True)
 zoom = alt.selection_interval(encodings=["x"], bind="scales")
 colores_periodo = alt.Scale(domain=["Entrenamiento", "Validación", "Prueba"],
-                            range=["#A8A29E", "#D97706", ACENTO])
+                            range=[NEUTRO_2, BRASA, FUEGO])
 serie_g = alt.Chart(serie).mark_bar(width=3).encode(
-    x=alt.X("mes:T", title=None, axis=alt.Axis(format="%Y", tickCount=15)),
+    x=alt.X("mes:T", title=None, axis=alt.Axis(format="%Y", tickCount=15,
+                                               grid=False)),
     y=alt.Y("zonas:Q", title="zonas con foco"),
     color=alt.Color("periodo:N", scale=colores_periodo, title=None,
-                    legend=alt.Legend(orient="top", direction="horizontal")),
+                    legend=alt.Legend(orient="top", direction="horizontal",
+                                      offset=4)),
     tooltip=[alt.Tooltip("clave:N", title="Mes"),
              alt.Tooltip("zonas:Q", title="Zonas con foco"),
              alt.Tooltip("focos:Q", title="Detecciones", format=",.0f"),
              alt.Tooltip("periodo:N", title="Período")]
 ).add_params(zoom).properties(height=230)
-st.altair_chart(tema_altair(serie_g), use_container_width=True)
+st.altair_chart(tema_altair(serie_g), width="stretch")
 
 # ------------------------------------------------------------------ provincias
-seccion("04", "provincias", "Provincia por provincia",
+seccion("03", "provincias", "Provincias", "Provincia por provincia",
         "Dónde está el riesgo de este mes y cuánto fuego hubo en el último "
         "año, comparado con el promedio anual 2012-2025.")
 pc = df.copy()
@@ -846,10 +971,16 @@ p1, p2 = st.columns([1.25, 1], gap="large")
 with p1:
     sel_prov = alt.selection_point(fields=["Provincia"], on="pointerover",
                                    empty=True)
-    g = alt.Chart(prov_df).mark_bar(height=22, cornerRadiusEnd=2).encode(
-        y=alt.Y("Provincia:N", sort="-x", title=None),
-        x=alt.X("alto:Q", title="zonas en riesgo alto este mes"),
-        color=alt.condition(sel_prov, alt.value(ACENTO), alt.value("#E8C9B3")),
+    base_p = alt.Chart(prov_df).encode(
+        y=alt.Y("Provincia:N", sort="-x", title=None,
+                axis=alt.Axis(labelColor=TINTA, labelFont="Geist",
+                              labelFontSize=12, domain=False, ticks=False,
+                              labelPadding=10, labelLimit=200,
+                              minExtent=120)),
+        x=alt.X("alto:Q", title="zonas en riesgo alto este mes",
+                axis=alt.Axis(grid=True)))
+    g = base_p.mark_bar(height=20, cornerRadiusEnd=1).encode(
+        color=alt.condition(sel_prov, alt.value(FUEGO), alt.value("#7A3A22")),
         tooltip=[alt.Tooltip("Provincia:N"),
                  alt.Tooltip("alto:Q", title="Zonas en riesgo alto"),
                  alt.Tooltip("pct_alto:Q", title="% del territorio",
@@ -857,71 +988,56 @@ with p1:
                  alt.Tooltip("ultimo:Q", title="Zonas-mes con foco, últimos 12 meses"),
                  alt.Tooltip("prom:Q", title="Promedio anual 2012-25",
                              format=".0f")]
-    ).add_params(sel_prov).properties(height=260)
-    st.altair_chart(tema_altair(g), use_container_width=True)
+    ).add_params(sel_prov)
+    txt = base_p.mark_text(align="left", dx=6, font="Geist Mono",
+                           fontSize=11, color=SUAVE).encode(text="alto:Q")
+    st.altair_chart(tema_altair((g + txt).properties(height=270)),
+                    width="stretch")
 with p2:
     filas_html = "".join(
-        f"<div class='foco'><div><span class='donde'>{r.Provincia}</span>"
-        f"<div class='cuando'>{num(r.ultimo)} zonas-mes con foco en los "
-        f"últimos 12 meses · promedio {num(r.prom)}</div></div>"
-        f"<div class='riesgo' style='color:{'#B91C1C' if r.cambio > 0.1 else ('#15803D' if r.cambio < -0.1 else SUAVE)}'>"
+        f"<div class='fila'><div><span class='donde'>{r.Provincia}</span>"
+        f"<div class='cuando'>{num(r.ultimo)} zonas-mes con foco en 12 meses "
+        f"· promedio {num(r.prom)}</div></div>"
+        f"<div class='der' style='color:{ROJO if r.cambio > 0.1 else (VERDE if r.cambio < -0.1 else SUAVE)}'>"
         f"{'+' if r.cambio > 0 else ''}{num(r.cambio * 100)} %</div></div>"
         for r in prov_df.itertuples())
-    st.markdown(f"<div class='tarjeta'><h3>Último año contra el promedio</h3>"
-                f"{filas_html}<p class='nota' style='margin-top:.6rem'>Últimos "
-                f"12 meses: {serie.clave.iloc[-12]} a {serie.clave.iloc[-1]}. "
-                f"Ojo: desde fines de agosto de 2026 los focos salen de datos en "
-                f"tiempo casi real (S-NPP y, desde noviembre, NOAA-20), que "
-                f"pueden contar menos que la versión definitiva: parte de la "
-                f"baja puede ser de la fuente.</p></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='panel'><div class='rotulo'>Último año contra el "
+                f"promedio</div><div style='margin-top:.3rem'>{filas_html}</div>"
+                f"<p class='nota' style='margin:.7rem 0 0'>Últimos 12 meses: "
+                f"{serie.clave.iloc[-12]} a {serie.clave.iloc[-1]}. Desde fines "
+                f"de agosto de 2026 los focos salen de datos en tiempo casi real "
+                f"(S-NPP y, desde noviembre, NOAA-20), que pueden contar menos "
+                f"que la versión definitiva: parte de la baja puede ser de la "
+                f"fuente.</p></div>", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ lo que mira
-seccion("05", "mira", "Lo que mira la red",
+seccion("04", "mira", "Entrada del modelo", "Lo que mira la red",
         "Para pronosticar el mes, la red recorre la historia reciente de focos "
         "alrededor de cada zona. Estos son los últimos seis meses observados y "
         "el pronóstico que salió de ellos.")
 ult6 = list(range(len(H["meses"]) - 6, len(H["meses"])))
 mascara = H["etiqueta"]
-cols = st.columns(7, gap="small")
-for col, t_idx in zip(cols[:6], ult6):
-    clave = H["meses"][t_idx]
-    n_z = int((H["t"] == t_idx).sum())
-    with col:
-        st.markdown(f"<div class='aparece' style='text-align:center'>"
-                    f"<img src='{mapa_chico(t_idx, H, mascara)}' "
-                    f"style='width:100%;max-width:150px;image-rendering:pixelated'>"
-                    f"<div class='nota'><b style='color:{TINTA}'>"
-                    f"{MES_CORTO[int(clave[5:]) - 1]} {clave[:4]}</b><br>"
-                    f"{num(n_z)} zonas con foco</div></div>",
-                    unsafe_allow_html=True)
-with cols[6]:
-    rgba = np.zeros(mascara.shape + (4,), dtype=np.uint8)
-    rgba[mascara] = (226, 218, 205, 255)
-    pf, pcc = np.nonzero(mascara)
-    rr = np.clip(np.log(np.maximum(df.r.to_numpy(), 1e-9) * 3) / np.log(30),
-                 0, 1)
-    rgba[df.f, df.c, 0] = (226 - rr * 120).astype(np.uint8)
-    rgba[df.f, df.c, 1] = (218 - rr * 190).astype(np.uint8)
-    rgba[df.f, df.c, 2] = (205 - rr * 185).astype(np.uint8)
-    st.markdown(f"<div class='aparece d2' style='text-align:center'>"
-                f"<img src='{png_url(rgba, 2)}' style='width:100%;"
-                f"max-width:150px;outline:2px solid {ACENTO};outline-offset:3px'>"
-                f"<div class='nota'><b style='color:{ACENTO}'>"
-                f"{MES_CORTO[meta['mes_num'] - 1]} {meta['anio']} · "
-                f"pronóstico</b><br>{num(len(alto))} zonas en riesgo alto"
-                f"</div></div>", unsafe_allow_html=True)
-st.markdown("<p class='nota' style='margin-top:.6rem'>La CNN no mira el mapa "
-            "entero: para cada zona toma un recuadro de 15 × 15 zonas "
-            "(~165 km) alrededor. Así aprende que un foco aislado no pesa lo "
-            "mismo que un frente de fuego, y que algunos lugares se queman "
-            "todos los años en la misma época.</p>", unsafe_allow_html=True)
+cuadros = "".join(
+    f"<div class='cuadro aparece'><img src='{mapa_chico(t, H, mascara)}'>"
+    f"<div class='pie-c'>{MES_CORTO[int(H['meses'][t][5:]) - 1]} "
+    f"{H['meses'][t][:4]}<span>{num(int((H['t'] == t).sum()))} zonas con foco"
+    f"</span></div></div>" for t in ult6)
+st.markdown(f"""<div class="tira">{cuadros}<div class="flecha">→</div>
+<div class="cuadro final aparece d2"><img src="{mapa_chico_pronostico(df, meta['mes'], mascara)}">
+<div class="pie-c">{MES_CORTO[meta['mes_num'] - 1]} {meta['anio']} · pronóstico
+<span>{num(len(alto))} zonas en riesgo alto</span></div></div></div>
+<p class="nota" style="margin-top:1rem;max-width:820px">La CNN no mira el mapa
+entero: para cada zona toma un recuadro de 15 × 15 zonas (~165 km) alrededor.
+Así aprende que un foco aislado no pesa lo mismo que un frente de fuego, y que
+algunos lugares se queman todos los años en la misma época.</p>""",
+            unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ máquina
 if PR is not None:
-    seccion("06", "maquina", "Máquina del tiempo",
-            "Movete por los 35 meses de prueba (2024-2026), que el modelo "
-            "nunca vio al entrenar. El color es lo que pronosticó; los puntos, "
-            "dónde hubo fuego de verdad.")
+    seccion("05", "maquina", "Validación en 2024-2026", "Máquina del tiempo",
+            "Movete por los 35 meses de prueba, que el modelo nunca vio al "
+            "entrenar. El color es lo que pronosticó; los puntos, dónde hubo "
+            "fuego de verdad.")
     pm = PR["meses"]
     t_de = {m: i for i, m in enumerate(H["meses"])}
     filas_m, cols_m = np.nonzero(mascara)
@@ -963,45 +1079,46 @@ if PR is not None:
                              bounds=caja)] + capas_base(rotulos=False) + [
             pdk.Layer("ScatterplotLayer", data=obs, get_position="[lon, lat]",
                       get_radius=4500, radius_min_pixels=3,
-                      get_fill_color=[37, 99, 235, 210],
-                      get_line_color=[255, 255, 255, 255], stroked=True,
+                      get_fill_color=[76, 201, 240, 230],
+                      get_line_color=[11, 12, 14, 255], stroked=True,
                       line_width_min_pixels=1, pickable=True)]
         st.pydeck_chart(pdk.Deck(
-            layers=capas_t, map_style=pdk.map_styles.LIGHT_NO_LABELS,
+            layers=capas_t, map_style=MAPA_BASE,
             initial_view_state=pdk.ViewState(latitude=-46.8, longitude=-67.4,
                                              zoom=3.9),
-            tooltip=TOOLTIP), height=480, use_container_width=True)
+            tooltip=TOOLTIP), height=500, width="stretch")
     with m2:
-        mes_txt = f"{MESES[int(elegido[5:]) - 1]} de {elegido[:4]}"
+        mes_txt = f"{MESES[int(elegido[5:]) - 1]} {elegido[:4]}"
         st.markdown(f"""
-<div class="tarjeta aparece">
-  <div class="nota">{mes_txt}</div>
-  <div style="margin:.4rem 0 .2rem"><span class="dato">{pct(fila.acierto, 0)}</span></div>
+<div class="panel aparece">
+  <div class="rotulo">{mes_txt} · zonas anticipadas</div>
+  <div style="margin:.8rem 0 .6rem"><span class="lectura">{num(fila.acierto * 100)}<span style="font-size:1.4rem;color:{SUAVE}">%</span></span></div>
   <p style="margin:0">de las <b>{num(fila.zonas)} zonas</b> que tuvieron fuego
-  estaban marcadas en riesgo alto (el modelo marcó {num(fila.marcadas)}
-  zonas).</p>
+  estaban marcadas en riesgo alto. El modelo marcó {num(fila.marcadas)}
+  zonas.</p>
 </div>""", unsafe_allow_html=True)
         resumen["actual"] = resumen.mes == elegido
         g = alt.Chart(resumen).mark_bar(width=5).encode(
             x=alt.X("fecha:T", title=None, axis=alt.Axis(format="%Y",
-                                                         tickCount=3)),
-            y=alt.Y("acierto:Q", title="% de zonas con fuego anticipadas",
+                                                         tickCount=3,
+                                                         grid=False)),
+            y=alt.Y("acierto:Q", title="zonas con fuego anticipadas",
                     axis=alt.Axis(format="%")),
-            color=alt.condition("datum.actual", alt.value(ACENTO),
-                                alt.value("#D6CCBA")),
+            color=alt.condition("datum.actual", alt.value(FUEGO),
+                                alt.value(NEUTRO_2)),
             tooltip=[alt.Tooltip("mes:N", title="Mes"),
                      alt.Tooltip("acierto:Q", title="Anticipadas",
                                  format=".0%"),
                      alt.Tooltip("zonas:Q", title="Zonas con fuego")]
         ).properties(height=210)
-        st.altair_chart(tema_altair(g), use_container_width=True)
+        st.altair_chart(tema_altair(g), width="stretch")
         st.markdown(f"<p class='nota'>Promedio de los 35 meses, ponderado por "
-                    f"zonas: {pct((resumen.acierto * resumen.zonas).sum() / resumen.zonas.sum(), 0)}."
+                    f"zonas: <b>{pct((resumen.acierto * resumen.zonas).sum() / resumen.zonas.sum(), 0)}</b>."
                     f" Los meses con pocas zonas con fuego varían mucho.</p>",
                     unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ alertas
-seccion("07", "alertas", "Alertas",
+seccion("06", "alertas", "En producción", "Alertas",
         "Cada hora se cruzan los focos que detectan los satélites con el mapa "
         "de riesgo del mes. Si un foco cae donde el modelo esperaba fuego, es "
         "una alarma.")
@@ -1018,19 +1135,20 @@ with a1:
     else:
         filas_f = []
         for _, f in focos.head(8).iterrows():
-            color = "#B91C1C" if f.nivel == "ALARMA" else "#D97706"
+            es_alarma = f.nivel == "ALARMA"
             filas_f.append(
-                f"<div class='foco'><div><span class='chip' style='background:"
-                f"{color}'>{'Alarma' if f.nivel == 'ALARMA' else 'Aviso'}"
-                f"</span> <span class='donde'>{f.donde}</span>"
+                f"<div class='fila'><div>"
+                f"{chip('Alarma' if es_alarma else 'Aviso', ROJO if es_alarma else BRASA)} "
+                f"<span class='donde'>{f.donde}</span>"
                 f"<div class='cuando'>{f.acq_date} · {f.hora}</div></div>"
-                f"<div class='riesgo'>{pct(f.riesgo, 1)}<div class='cuando'>"
+                f"<div class='der'>{pct(f.riesgo, 1)}<div class='cuando'>"
                 f"riesgo de la zona</div></div></div>")
         extra = (f"<p class='nota'>Y {num(len(focos) - 8)} más.</p>"
                  if len(focos) > 8 else "")
         cuerpo = "".join(filas_f) + extra
-    st.markdown(f"<div class='tarjeta'><h3>Focos de las últimas 24 horas</h3>"
-                f"{cuerpo}</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='panel'><div class='rotulo'>Focos de las últimas "
+                f"24 horas</div><div style='margin-top:.5rem'>{cuerpo}</div>"
+                f"</div>", unsafe_allow_html=True)
 with a2:
     if len(focos):
         f = focos.iloc[0]
@@ -1051,12 +1169,12 @@ with a2:
 <span class="link">{ej_lat:.3f}, {ej_lon:.3f} · ver en el mapa</span>
 🕒 {ej_hora}
 Riesgo pronosticado para la zona en {meta['mes_texto']}: {ej_riesgo}</div>
-  <div class="tg-hora">Así llega una alerta</div>
+  <div class="tg-hora">así llega una alerta</div>
 </div>""", unsafe_allow_html=True)
 with a3:
     st.markdown("""
-<div class="tarjeta"><h3>Cómo funciona el bot</h3>
-<ol class="pasos">
+<div class="panel"><div class="rotulo">Cómo funciona el bot</div>
+<ol class="pasos" style="margin-top:.8rem">
 <li>Cada hora consulta los focos VIIRS de NASA FIRMS de las últimas 24 h.</li>
 <li>Descarta el flaring petrolero y las fuentes de calor fijas, y ubica cada
 foco en el mapa de riesgo del mes.</li>
@@ -1065,6 +1183,7 @@ repetir focos ya avisados. Además manda un resumen diario.</li>
 </ol></div>""", unsafe_allow_html=True)
 hist = AQUI / "estado" / "alertas.csv"
 if hist.exists():
+    st.markdown("<div style='height:.8rem'></div>", unsafe_allow_html=True)
     with st.expander("Historial de alertas enviadas"):
         h = pd.read_csv(hist).tail(300).iloc[::-1]
         st.dataframe(pd.DataFrame({
@@ -1073,17 +1192,17 @@ if hist.exists():
             "Nivel": h.nivel.str.capitalize(),
             "Riesgo de la zona": h.riesgo.map(lambda p: pct(p, 1)),
             "Lat": h.latitude.round(3), "Lon": h.longitude.round(3)}),
-            hide_index=True, use_container_width=True)
+            hide_index=True, width="stretch")
 
-# ------------------------------------------------------------------ IA 1 → IA 2
-seccion("08", "ia1", "De IA 1 a IA 2",
+# ------------------------------------------------------------------ proyecto
+seccion("07", "proyecto", "El proyecto", "De Minería de Datos a IA 2",
         "PatagonIA empezó como un dataset para entender el fuego en la "
         "Patagonia. Este trabajo lo lleva de describir dónde se quema a "
         "pronosticar dónde y cuándo, y a avisar en el momento.")
 st.markdown(f"""
 <div class="etapas aparece">
   <div class="etapa">
-    <div class="cuando">Minería de Datos</div>
+    <div class="cuando">Minería de Datos y Big Data</div>
     <h3>¿Qué ambientes se queman?</h3>
     <div class="pregunta">Descubrir patrones sin etiquetas.</div>
     <ul><li>Dataset de hexágonos H3 (~253 km²) con focos VIIRS 2012-2023,
@@ -1102,10 +1221,10 @@ st.markdown(f"""
     (13,7 % de positivos).</li>
     <li>Clasificadores base, Random Forest y XGBoost, con validación
     cruzada.</li></ul>
-    <div class="res">XGBoost: F1 0,60 y AUC-PR 0,65. Un mapa fijo de
+    <div class="res">XGBoost: F1 0,60 · AUC-PR 0,65. Un mapa fijo de
     susceptibilidad.</div>
   </div>
-  <div class="etapa">
+  <div class="etapa actual">
     <div class="cuando">IA y Aprendizaje Automático II · este trabajo</div>
     <h3>¿Dónde y cuándo?</h3>
     <div class="pregunta">Pronosticar el mes que viene, zona por zona.</div>
@@ -1113,20 +1232,20 @@ st.markdown(f"""
     (2012-2026).</li>
     <li>Redes convolucionales y recurrentes (CNN, LSTM, CNN + LSTM) contra
     persistencia, climatología y XGBoost.</li>
-    <li>Puesto en producción: app, bot de Telegram y actualización
-    mensual automática.</li></ul>
+    <li>En producción: app, bot de Telegram y actualización mensual
+    automática.</li></ul>
     <div class="res">CNN: PR-AUC {num(met.get('pr_auc', 0), 2)} con
-    {pct(met.get('tasa_pos', 0), 1)} de positivos ({num(met.get('pr_auc', 0) / max(met.get('tasa_pos', 1), 1e-9), 0)}× el azar),
-    medido en 2024-2026.</div>
+    {pct(met.get('tasa_pos', 0), 1)} de positivos ({num(veces_azar)}× el
+    azar), medido en 2024-2026.</div>
   </div>
 </div>
 """, unsafe_allow_html=True)
-st.markdown("<p class='nota' style='margin-top:.7rem'>Las métricas no se "
-            "comparan de forma directa: en IA 1 se clasificaba un mapa fijo "
-            "(14 % de positivos) y acá se pronostica cada mes, donde solo el "
-            "0,5 % de las zonas tiene fuego. Por eso cada PR-AUC se lee contra "
-            "su propio azar.</p>", unsafe_allow_html=True)
-with st.expander("Qué cambió, punto por punto"):
+st.markdown("<p class='nota' style='margin-top:1.4rem;max-width:860px'>Las "
+            "métricas no se comparan de forma directa: en IA 1 se clasificaba "
+            "un mapa fijo (14 % de positivos) y acá se pronostica cada mes, "
+            "donde solo el 0,5 % de las zonas tiene fuego. Por eso cada PR-AUC "
+            "se lee contra su propio azar.</p>", unsafe_allow_html=True)
+with st.expander("Qué cambió de IA 1 a IA 2, punto por punto"):
     st.dataframe(pd.DataFrame({
         "": ["Pregunta", "Unidad espacial", "Tiempo", "Datos", "Modelo",
              "Validación", "Salida"],
@@ -1141,24 +1260,24 @@ with st.expander("Qué cambió, punto por punto"):
                  "CNN, LSTM y CNN + LSTM (Keras)",
                  "Temporal (train/val/test por años) + espacial por bloques",
                  "Pronóstico mensual, app y alertas en vivo"]}),
-        hide_index=True, use_container_width=True)
+        hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------ modelo
-seccion("09", "modelo", "Cómo funciona",
+seccion("08", "modelo", "Método", "Cómo funciona",
         "Qué datos usa, cómo se midió y qué no hay que pedirle.")
 st.markdown("""
 <div class="flujo aparece">
-  <div class="paso"><span class="k">1</span><b>Satélite</b><span>Focos VIIRS
-  de NASA FIRMS, 2012-2026.</span></div>
-  <div class="paso"><span class="k">2</span><b>Grilla</b><span>Se cuentan por
-  zona de 0,1° y por mes. Se descarta el flaring y las fuentes fijas.</span></div>
-  <div class="paso"><span class="k">3</span><b>Recorte</b><span>Para cada
-  zona, un recuadro de 15 × 15 alrededor: focos, tierra y climatología.</span></div>
-  <div class="paso"><span class="k">4</span><b>CNN</b><span>Cuatro capas
-  convolucionales aprenden patrones espaciales del fuego.</span></div>
-  <div class="paso"><span class="k">5</span><b>Probabilidad</b><span>De al
-  menos un foco el mes siguiente, corregida por el submuestreo.</span></div>
-  <div class="paso"><span class="k">6</span><b>App y alertas</b><span>Mapa
+  <div class="paso"><span class="k">01 · DATOS</span><b>Satélite</b><span>Focos
+  VIIRS de NASA FIRMS, 2012-2026.</span></div>
+  <div class="paso"><span class="k">02 · GRILLA</span><b>Zonas de 0,1°</b><span>Se
+  cuentan por zona y por mes. Se descarta el flaring y las fuentes fijas.</span></div>
+  <div class="paso"><span class="k">03 · RECORTE</span><b>15 × 15 zonas</b><span>Para
+  cada zona, un recuadro alrededor: focos, tierra y climatología.</span></div>
+  <div class="paso"><span class="k">04 · MODELO</span><b>CNN</b><span>Cuatro
+  capas convolucionales aprenden patrones espaciales del fuego.</span></div>
+  <div class="paso"><span class="k">05 · SALIDA</span><b>Probabilidad</b><span>De
+  al menos un foco el mes siguiente, corregida por el submuestreo.</span></div>
+  <div class="paso"><span class="k">06 · USO</span><b>App y alertas</b><span>Mapa
   mensual automático y bot que cruza focos nuevos con el riesgo.</span></div>
 </div>""", unsafe_allow_html=True)
 
@@ -1174,20 +1293,25 @@ with v1:
         c["texto"] = c.pr_auc.map(lambda v: num(v, 3))
         base = alt.Chart(c).encode(
             y=alt.Y("Modelo:N", sort=None, title=None,
-                    axis=alt.Axis(labelColor=TINTA, labelFontSize=12,
-                                  domain=False, ticks=False, labelPadding=8)),
+                    axis=alt.Axis(labelColor=TINTA, labelFont="Geist",
+                                  labelFontSize=12, domain=False, ticks=False,
+                                  labelPadding=10)),
             x=alt.X("pr_auc:Q", title=None, axis=None,
                     scale=alt.Scale(domain=[0, float(c.pr_auc.max()) * 1.2])))
-        barras = base.mark_bar(cornerRadiusEnd=2, height=20).encode(
-            color=alt.condition("datum.en_uso", alt.value(ACENTO),
-                                alt.value("#D6CCBA")))
-        textos = base.mark_text(align="left", dx=6, fontSize=12).encode(
-            text="texto:N", color=alt.value(TINTA))
-        st.markdown("<b>Contra qué se comparó</b><p class='nota'>PR-AUC en "
-                    "2024-2026 (más es mejor). Redes: ensamble de 3 "
+        barras = base.mark_bar(cornerRadiusEnd=1, height=18).encode(
+            color=alt.condition("datum.en_uso", alt.value(FUEGO),
+                                alt.value(NEUTRO)))
+        textos = base.mark_text(align="left", dx=8, fontSize=11,
+                                font="Geist Mono").encode(
+            text="texto:N", color=alt.condition("datum.en_uso",
+                                                alt.value(FUEGO),
+                                                alt.value(SUAVE)))
+        st.markdown("<p class='tit-graf'>Contra qué se comparó</p><p "
+                    "class='nota' style='margin:.2rem 0 .6rem'>PR-AUC en "
+                    "2024-2026, más es mejor. Redes: ensamble de 3 "
                     "entrenamientos.</p>", unsafe_allow_html=True)
         st.altair_chart(tema_altair((barras + textos).properties(height=230)),
-                        use_container_width=True)
+                        width="stretch")
 with v2:
     esp = DATOS / "espacial.json"
     if esp.exists():
@@ -1200,45 +1324,51 @@ with v2:
                                   "Modelo": modelo, "pr_auc": fold[modelo]})
         if largo:
             ed = pd.DataFrame(largo)
-            g = alt.Chart(ed).mark_line(point=True, strokeWidth=2).encode(
+            g = alt.Chart(ed).mark_line(point=alt.OverlayMarkDef(size=36),
+                                        strokeWidth=1.8).encode(
                 x=alt.X("Bloque:N", title=None, axis=alt.Axis(labelAngle=0)),
                 y=alt.Y("pr_auc:Q", title="PR-AUC"),
                 color=alt.Color("Modelo:N", title=None, scale=alt.Scale(
                     domain=["CNN", "CNN + LSTM", "XGBoost", "Climatología"],
-                    range=[ACENTO, "#7F1D1D", "#6B645A", "#C8BFB0"]),
+                    range=[FUEGO, BRASA, "#8A919C", "#454A53"]),
                     legend=alt.Legend(orient="top")),
                 tooltip=["Bloque", "Modelo",
                          alt.Tooltip("pr_auc:Q", format=".3f")]
             ).properties(height=230)
-            st.markdown("<b>¿Funciona en zonas que no vio?</b><p class='nota'>"
-                        "Se entrenó sin una parte del mapa y se midió ahí, "
-                        "cinco veces. La CNN le gana a la climatología en "
-                        "los 5 bloques y al XGBoost en 4.</p>",
+            st.markdown("<p class='tit-graf'>¿Funciona en zonas que no vio?</p>"
+                        "<p class='nota' style='margin:.2rem 0 .6rem'>Se "
+                        "entrenó sin una parte del mapa y se midió ahí, cinco "
+                        "veces. La CNN le gana a la climatología en los 5 "
+                        "bloques y al XGBoost en 4.</p>",
                         unsafe_allow_html=True)
-            st.altair_chart(tema_altair(g), use_container_width=True)
+            st.altair_chart(tema_altair(g), width="stretch")
 
+st.markdown("<div style='height:1.4rem'></div>", unsafe_allow_html=True)
 n1, n2 = st.columns(2, gap="large")
 with n1:
     st.markdown("""
-<div class="tarjeta"><h3>Qué no es</h3>
-<p>Las etiquetas son <b>detecciones satelitales</b>, no incendios confirmados:
-incluyen quemas agrícolas, y se pierden focos bajo nubes o humo. No usa el
-pronóstico del tiempo (probamos agregar clima y no mejoró). Es un trabajo
-académico y <b>no reemplaza al Servicio Nacional de Manejo del Fuego</b>.</p>
+<div class="panel"><div class="rotulo">Qué no es</div>
+<p style="margin:.7rem 0 0">Las etiquetas son <b>detecciones satelitales</b>,
+no incendios confirmados: incluyen quemas agrícolas, y se pierden focos bajo
+nubes o humo. No usa el pronóstico del tiempo (probamos agregar clima y no
+mejoró). Es un trabajo académico y <b>no reemplaza al Servicio Nacional de
+Manejo del Fuego</b>. Ante un incendio, llamá al <b>911</b>.</p>
 </div>""", unsafe_allow_html=True)
 with n2:
     mm = meta["metricas"]
     st.markdown(f"""
-<div class="tarjeta"><h3>Ficha técnica</h3>
-<p style="margin:0">Modelo {meta['modelo']} · {num(mm.get('parametros', 0))}
-parámetros · entrenado con 2012-2021, elegido con 2022-2023, medido en
-2024-2026 · umbral de riesgo alto {pct(meta['umbral'], 2)} (recall 70 % en
-validación) · exportado a TensorFlow Lite ({num(mm.get('kb_tflite', 0))} KB) ·
-Keras, Streamlit, GitHub Actions.</p></div>""", unsafe_allow_html=True)
+<div class="panel"><div class="rotulo">Ficha técnica</div>
+<dl class="ficha" style="margin-top:.8rem">
+  <dt>Modelo</dt><dd>{meta['modelo']} · {num(mm.get('parametros', 0))} parámetros</dd>
+  <dt>Datos</dt><dd>train 2012-2021 · val 2022-2023 · test 2024-2026</dd>
+  <dt>Umbral</dt><dd>{pct(meta['umbral'], 2)} (recall 70 % en validación)</dd>
+  <dt>Export</dt><dd>TensorFlow Lite · {num(mm.get('kb_tflite', 0))} KB</dd>
+  <dt>Stack</dt><dd>Keras · Streamlit · GitHub Actions</dd>
+</dl></div>""", unsafe_allow_html=True)
 
 st.markdown(f"""
 <div class="pie">
-  <div>PatagonIA · Trabajo final de IA y Aprendizaje Automático II · UCA
+  <div><b>PatagonIA</b> · Trabajo final de IA y Aprendizaje Automático II · UCA
   Rosario, 2026 · Grupo 3: Juan Cruz Chocobares, Agustín Formenti y Victoria
   Ortiz.</div>
   <div>Datos: NASA FIRMS (VIIRS) · Mapa base © OpenStreetMap, © CARTO ·

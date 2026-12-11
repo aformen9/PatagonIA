@@ -3,8 +3,9 @@
 La CNN predice por celda de 0,1°. Para el mapa, la grilla se suaviza (solo
 dentro de la Argentina), se reproyecta a Web Mercator (la proyección de los
 mapas web) y se pinta con una escala de color secuencial apta para daltónicos:
-la luminosidad baja a medida que sube el riesgo, así que se lee también en
-escala de grises (pensada para un mapa base claro).
+la luminosidad sube con el riesgo (de rojo apagado a amarillo casi blanco,
+como un brillo sobre el mapa base oscuro), así que se lee también en escala
+de grises.
 """
 from __future__ import annotations
 
@@ -21,11 +22,11 @@ LAT_MAX, LON_MIN, RES = -38.0, -76.0, 0.1
 # riesgo alto (detecta 7 de cada 10 focos en validación).
 R_MIN, R_MAX = 1 / 3, 10.0
 PARADAS = [  # (posición 0-1 en escala log de r, color RGB)
-    (0.00, (253, 224, 138)),  # moderado: amarillo pálido
-    (0.32, (245, 158, 11)),   # alto (r = 1): ámbar
-    (0.55, (234, 88, 12)),    # naranja
-    (0.80, (185, 28, 28)),    # rojo
-    (1.00, (91, 14, 20)),     # muy alto: bordó
+    (0.00, (110, 24, 32)),    # moderado: rojo apagado
+    (0.32, (196, 52, 28)),    # alto (r = 1): rojo fuego
+    (0.55, (240, 104, 30)),   # naranja
+    (0.80, (252, 172, 64)),   # ámbar
+    (1.00, (255, 236, 186)),  # muy alto: amarillo casi blanco
 ]
 
 
