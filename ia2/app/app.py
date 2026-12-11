@@ -34,7 +34,7 @@ import streamlit.components.v1 as componentes
 from PIL import Image
 
 from localidades import LOCALIDADES, mas_cercana
-from superficie import colorear, degradado_css, superficie
+from superficie import colorear, degradado_css, posicion, superficie
 
 AQUI = Path(__file__).parent
 DATOS = AQUI / "datos"
@@ -409,6 +409,47 @@ div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
 #riel a:hover span {color: var(--tinta);}
 #riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: translate(0, -50%);}
 #riel a.activo span {color: var(--fuego);}
+
+/* ---------- lista de zonas (selector con estilo de lista) ---------- */
+.st-key-pag_mapa [data-testid="stColumn"]:last-child [data-testid="stVerticalBlock"] {gap: 1rem;}
+.leyenda .marcas {margin-top: .45rem;}
+/* flecha que salta mientras quede lista por ver */
+@keyframes saltar {0%, 100% {transform: translate(-50%, 0);} 50% {transform: translate(-50%, 5px);}}
+.flecha-lista {position: absolute; left: 50%; bottom: .2rem; z-index: 3;
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: #181B20; border: 1px solid rgba(255,255,255,.14); color: #FF6B2C;
+  font: 500 .8rem 'Geist Mono', monospace; pointer-events: none;
+  animation: saltar 1.2s ease-in-out infinite; transition: opacity .25s;}
+.flecha-lista.oculta {opacity: 0;}
+.sombra-lista {position: absolute; left: 0; right: 0; bottom: 0; height: 3.2rem;
+  pointer-events: none; background: linear-gradient(transparent, #0B0C0E);
+  transition: opacity .25s; z-index: 2;}
+.sombra-lista.oculta {opacity: 0;}
+.leyenda .umbral {position: absolute; top: -3px; bottom: -3px; width: 2px;
+                  background: #ECEAE6; border-radius: 1px; transform: translateX(-1px);}
+.st-key-lista_zonas {max-height: clamp(150px, calc(100vh - 17rem), 640px);
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2A2E35 transparent;}
+.st-key-lista_zonas [role="radiogroup"] {gap: 0 !important; flex-direction: column;
+  flex-wrap: nowrap;}
+.st-key-lista_zonas [role="radiogroup"] > div {position: relative; width: 100%;
+  padding: .62rem .7rem; border-bottom: 1px solid var(--linea); cursor: pointer;
+  transition: background .15s;}
+.st-key-lista_zonas [role="radiogroup"] > div:hover {background: rgba(255,255,255,.035);}
+.st-key-lista_zonas [role="radiogroup"] > div:has(input:checked) {
+  background: rgba(255,107,44,.09); box-shadow: inset 2px 0 0 var(--fuego);}
+/* toda la fila es clicable: la etiqueta se estira sobre la fila */
+.st-key-lista_zonas label[data-testid="stRadioOption"] {margin: 0 !important;
+  padding: 0 !important; min-height: 0;}
+.st-key-lista_zonas label[data-testid="stRadioOption"]::after {content: "";
+  position: absolute; inset: 0;}
+.st-key-lista_zonas label[data-testid="stRadioOption"] > div > div:first-child {display: none !important;}
+.st-key-lista_zonas label[data-testid="stRadioOption"] p {font-size: .88rem;
+  color: var(--tinta); margin: 0; padding: 0;}
+.st-key-lista_zonas div:has(> label input:checked) label p {color: var(--brasa);}
+.st-key-lista_zonas [data-testid="stRadioCaption"] {padding: .1rem 0 0 !important;
+  margin: 0 !important;}
+.st-key-lista_zonas [data-testid="stRadioCaption"] p {font: 400 .7rem var(--mono) !important;
+  color: var(--tenue) !important; margin: 0;}
 
 /* ---------- términos explicados (subrayado de puntos + ficha lateral) ---------- */
 .termino {border-bottom: 1px dotted rgba(236,234,230,.45); cursor: pointer;
@@ -803,6 +844,20 @@ riesgo, mirando solo a los positivos. Su valor para un modelo al azar es igual
 a la tasa de positivos.</p>
 <div class="ft-dato">azar: {num(met.get('tasa_pos', 0), 3)} · CNN: {num(met.get('pr_auc', 0), 3)} → {num(veces_azar)}× el azar<br>
 ROC-AUC: {num(met.get('roc_auc', 0), 2)} (optimista con clases tan desbalanceadas)</div>"""),
+    "franja": ("Franja excluida por flaring", """
+<p>En la cuenca de <b>Vaca Muerta</b> las petroleras queman gas en antorchas
+(<i>flaring</i>). El satélite las ve como focos de calor: en IA 1, el
+<b>56,7 %</b> de las detecciones eran antorchas, no incendios (activas los doce
+años, ~80 % de noche, con confianza del sensor muy baja).</p>
+<p>Se probó separarlas por su firma espectral y no funcionó, así que se usa un
+filtro geográfico, el mismo de IA 1: se excluye todo lo que está <b>al norte de
+−39,5° y al este de −70°</b>.</p>
+<div class="ft-dato">excluido: lat > −39,5° y lon > −70°</div>
+<p>Es un filtro grueso: además de Vaca Muerta deja afuera Neuquén capital, el
+<b>Alto Valle</b>, el <b>Valle Medio</b> y el sur de Buenos Aires, donde también
+hay quemas reales. Por eso, si una zona queda cerca de un pueblo de la franja, se
+nombra por el rumbo ("Sur de Choele Choel"). Una mejora posible: excluir solo
+las celdas con detecciones persistentes todo el año.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -870,42 +925,38 @@ with st.container(key="pag_inicio"):
 """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ mapa
-with st.container(key="pag_mapa"):
+@st.fragment
+def pagina_mapa() -> None:
+    """Página del mapa. Es un fragmento: tocar la lista recalcula solo esto."""
     seccion("mapa", "¿Dónde puede haber fuego este mes?",
-            "Probabilidad de al menos un foco en cada zona de ~11 km. Pasá el "
-            "mouse por el mapa para ver cada zona.")
+            "Probabilidad de al menos un foco este mes, zona por zona.")
     col_mapa, col_lado = st.columns([2.55, 1], gap="large")
     with col_lado:
+        x_umbral = float(posicion(np.array(1.0))) * 100   # r = 1: riesgo alto
         st.markdown(f"""<div class="leyenda"><div class="rotulo">Riesgo de foco este mes</div>
-  <div class="barra" style="background:{degradado_css()}"></div>
-  <div class="marcas"><span>Moderado</span><span>Alto</span><span>Muy alto</span></div>
+  <div style="position:relative">
+    <div class="barra" style="background:{degradado_css()}"></div>
+    <div class="umbral" style="left:{x_umbral:.1f}%"></div></div>
+  <div class="marcas" style="position:relative;height:1rem">
+    <span style="position:absolute;left:{x_umbral:.1f}%;transform:translateX(-50%);text-transform:none;letter-spacing:0">▲ {t('riesgo-alto', 'riesgo alto')}</span>
+    <span style="position:absolute;right:0">Muy alto</span></div>
 </div>""", unsafe_allow_html=True)
         hay_focos = bool(len(focos))
-        ver_focos = st.toggle(
-            f"Focos de las últimas 24 h ({num(len(focos))})" if hay_focos
-            else "Focos de las últimas 24 h (sin datos)",
-            value=hay_focos, disabled=not hay_focos)
+        ver_focos = (st.toggle(f"Focos de las últimas 24 h ({num(len(focos))})",
+                               value=True) if hay_focos else False)
         vista = zonas
-        opciones = ["Toda la Patagonia"] + [
-            f"{k + 1:02d} · {r.nombre}" for k, r in enumerate(vista.itertuples())]
-        foco_sel = st.selectbox("Acercar el mapa a", opciones)
-        elegida = (vista.iloc[opciones.index(foco_sel) - 1]
-                   if foco_sel != opciones[0] else None)
-        tope = max(int(vista.celdas.max()) if len(vista) else 1, 1)
-        filas_z = "".join(
-            f"<div class='zona'><span class='k'>{k + 1:02d}</span><div>"
-            f"<div class='nom'>{r.nombre} "
-            f"<span class='prov'>· {r.provincia}</span></div>"
-            f"<div class='prov'>{'alrededor del pueblo' if r.km < 15 else f'a ~{r.km:.0f} km al {r.rumbo} de {corto(r.localidad)}'}"
-            f"</div><div class='bar'><span style='width:"
-            f"{r.celdas / tope * 100:.0f}%'></span></div></div>"
-            f"<div class='val'>{num(r.celdas)}<small>máx {pct(r.maximo, 0)}"
-            f"</small></div></div>"
-            for k, r in enumerate(vista.head(25).itertuples()))
-        st.markdown(f"<div class='rotulo' style='margin-top:.2rem'>Zonas a "
-                    f"vigilar · número del mapa</div>"
-                    f"<div class='zonas'>{filas_z}</div>",
-                    unsafe_allow_html=True)
+        st.markdown("<div class='rotulo' style='margin-top:1.1rem'>Zonas a vigilar"
+                    "</div>", unsafe_allow_html=True)
+        with st.container(key="lista_zonas"):
+            sel_k = st.radio(
+                "Zonas a vigilar", list(range(len(vista) + 1)),
+                label_visibility="collapsed", key="zona_elegida",
+                format_func=lambda k: ("Toda la Patagonia" if k == 0 else
+                                       f"{k:02d} {vista.nombre.iloc[k - 1]}"),
+                captions=["tocá una zona para acercar"] + [
+                    f"{r.provincia} · {num(r.celdas)} zonas · máx {pct(r.maximo, 0)}"
+                    for r in vista.itertuples()])
+        elegida = vista.iloc[sel_k - 1] if sel_k else None
 
     with col_mapa:
         capas = [
@@ -938,9 +989,11 @@ with st.container(key="pag_mapa"):
         marcas = pd.DataFrame({"lat": vista.lat.head(10), "lon": vista.lon.head(10),
                                "k": [f"{k + 1:02d}" for k in range(min(len(vista), 10))],
                                "titulo": vista.nombre.head(10) + " · " + vista.provincia.head(10),
-                               "detalle": [f"{num(c)} zonas en riesgo alto · máximo {pct(m, 0)}"
-                                           for c, m in zip(vista.celdas.head(10),
-                                                           vista.maximo.head(10))]})
+                               "detalle": [
+                                   ("" if r.km < 15 else
+                                    f"A ~{r.km:.0f} km al {r.rumbo} de {corto(r.localidad)} · ")
+                                   + f"{num(r.celdas)} zonas en riesgo alto · máximo {pct(r.maximo, 0)}"
+                                   for r in vista.head(10).itertuples()]})
         capas += [
             pdk.Layer("ScatterplotLayer", data=marcas, get_position="[lon, lat]",
                       get_radius=1, radius_min_pixels=10, radius_max_pixels=10,
@@ -963,18 +1016,21 @@ with st.container(key="pag_mapa"):
                 stroked=True, get_line_color=[236, 234, 230, 230],
                 line_width_min_pixels=1.5))
         else:
-            vista_mapa = pdk.ViewState(latitude=-46.8, longitude=-67.4, zoom=4.25,
-                                       min_zoom=3.5, transition_duration=900)
+            vista_mapa = pdk.ViewState(latitude=-46.4, longitude=-67.2, zoom=3.95,
+                                       min_zoom=3.3, transition_duration=900)
         with st.container(key="caja_mapa"):
             st.pydeck_chart(pdk.Deck(layers=capas, map_style=MAPA_BASE,
                                      initial_view_state=vista_mapa,
                                      tooltip=TOOLTIP),
                             height=600, width="stretch")
-        st.markdown("<p class='nota' style='margin:.35rem 0 0'>Franja gris: no se "
-                    "analiza (filtro del flaring de Vaca Muerta)."
+        st.markdown(f"<p class='nota' style='margin:.35rem 0 0'>La "
+                    f"{t('franja', 'franja gris')} del norte no se analiza."
                     + (" Puntos celestes: focos de las últimas 24 h."
                        if ver_focos and hay_focos else "")
                     + "</p>", unsafe_allow_html=True)
+
+with st.container(key="pag_mapa"):
+    pagina_mapa()
 
 # ------------------------------------------------------------------ tu zona
 with st.container(key="pag_zona"):
@@ -1759,7 +1815,13 @@ componentes.html("""
     riel.querySelector(".riel-prog").style.height =
       (tot > 0 ? Math.min(sc.scrollTop / tot, 1) : 0) * linea.clientHeight + "px";
   };
-  const alMover = () => {
+  const alMover = e => {
+    // Solo cuenta el scroll de la página: no el de la lista de zonas ni el
+    // reacomodo que hace Streamlit al recalcular.
+    const sc = desplazable();
+    if (e && e.target !== sc && e.target !== D) return;
+    if (Math.abs(sc.scrollTop - (P.__ultimoTop || 0)) < 3) return;
+    P.__ultimoTop = sc.scrollTop;
     riel.classList.add("moviendo");
     clearTimeout(quieto);
     quieto = setTimeout(() => riel.classList.remove("moviendo"), 1400);
@@ -1768,7 +1830,32 @@ componentes.html("""
   if (P.__rielMover) D.removeEventListener("scroll", P.__rielMover, true);
   P.__rielMover = alMover;
   D.addEventListener("scroll", alMover, true);
+  P.__ultimoTop = desplazable().scrollTop;
   actualizar(); setTimeout(actualizar, 600);
+
+  // Flecha que salta abajo de la lista de zonas mientras quede lista por ver.
+  const flechaLista = () => {
+    const lista = D.querySelector(".st-key-lista_zonas");
+    if (!lista) return;
+    const caja = lista.parentElement;
+    caja.style.position = "relative";
+    let fl = caja.querySelector(":scope > .flecha-lista");
+    let so = caja.querySelector(":scope > .sombra-lista");
+    if (!fl) {
+      so = D.createElement("div"); so.className = "sombra-lista"; caja.appendChild(so);
+      fl = D.createElement("div"); fl.className = "flecha-lista"; fl.textContent = "↓"; caja.appendChild(fl);
+    }
+    const ver = () => {
+      const falta = lista.scrollHeight - lista.clientHeight - lista.scrollTop > 6;
+      fl.classList.toggle("oculta", !falta); so.classList.toggle("oculta", !falta);
+    };
+    if (!lista.dataset.flecha) { lista.dataset.flecha = "1"; lista.addEventListener("scroll", ver, {passive: true}); }
+    ver();
+  };
+  flechaLista(); setTimeout(flechaLista, 800);
+  if (P.__obsLista) P.__obsLista.disconnect();
+  P.__obsLista = new P.MutationObserver(() => { clearTimeout(P.__tObs); P.__tObs = setTimeout(flechaLista, 250); });
+  P.__obsLista.observe(D.querySelector('[data-testid="stMain"]') || D.body, {childList: true, subtree: true});
 })();
 </script>
 """ % (json.dumps(SECCIONES, ensure_ascii=False),
