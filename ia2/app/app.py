@@ -393,6 +393,19 @@ def corto(nombre: str) -> str:
     return CORTOS.get(nombre, nombre)
 
 
+def rumbo(dlat: float, dlon: float, lat: float) -> str:
+    """Punto cardinal (8 rumbos) de un desplazamiento en grados."""
+    ang = np.degrees(np.arctan2(dlat, dlon * np.cos(np.radians(lat)))) % 360
+    nombres = ["este", "noreste", "norte", "noroeste", "oeste", "suroeste",
+               "sur", "sureste"]
+    return nombres[int((ang + 22.5) // 45) % 8]
+
+
+def en_franja(lat: float, lon: float) -> bool:
+    """¿Cae en la franja excluida por el filtro de flaring (como en IA 1)?"""
+    return lat > FLARING[0][1] and lon > FLARING[0][0]
+
+
 def chip(texto: str, color: str) -> str:
     """Etiqueta de nivel: texto del color sobre un fondo tenue del mismo."""
     return (f"<span class='chip' style='color:{color};background:{color}1F;"
@@ -631,9 +644,16 @@ veces_azar = met.get("pr_auc", 0) / max(met.get("tasa_pos", 1), 1e-9)
 
 zonas = (alto.groupby(["localidad", "provincia"])
          .agg(celdas=("prob", "size"), maximo=("prob", "max"),
-              lat=("lat", "mean"), lon=("lon", "mean"))
+              lat=("lat", "mean"), lon=("lon", "mean"), km=("km", "median"))
          .reset_index().sort_values(["celdas", "maximo"], ascending=False)
          .reset_index(drop=True))
+# Las zonas se nombran por la localidad más cercana, que puede estar lejos
+# (meseta vacía) o incluso dentro de la franja excluida: se dice a qué
+# distancia y hacia dónde quedan.
+_pos = {n: (la, lo) for n, _, la, lo in LOCALIDADES}
+zonas["rumbo"] = [rumbo(r.lat - _pos[r.localidad][0], r.lon - _pos[r.localidad][1],
+                        r.lat) for r in zonas.itertuples()]
+zonas["excluida"] = [en_franja(*_pos[l]) for l in zonas.localidad]
 top3 = [corto(l) for l in zonas.localidad.head(3)]
 
 # ------------------------------------------------------------------ portada
@@ -649,8 +669,8 @@ st.markdown(f"""
 <div class="hero" id="inicio">
   <div class="aparece">
     <div class="ante">Pronóstico · {meta['mes_texto']} {meta['anio']}</div>
-    <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra cerca de
-    <em>{top3[0]}</em>, <em>{top3[1]}</em> y <em>{top3[2]}</em>.</h1>
+    <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra en la
+    zona de <em>{top3[0]}</em>, <em>{top3[1]}</em> y <em>{top3[2]}</em>.</h1>
     <p class="bajada">Una red neuronal convolucional mira dónde hubo fuego el
     último mes y la historia de cada lugar, y estima la probabilidad de que
     aparezca <b>al menos un foco</b> en cada zona de ~11 km de la Patagonia
@@ -718,26 +738,36 @@ with col_lado:
     tope = max(int(vista.celdas.max()) if len(vista) else 1, 1)
     filas_z = "".join(
         f"<div class='zona'><span class='k'>{k + 1:02d}</span><div>"
-        f"<div class='nom'>{corto(r.localidad)} <span class='prov'>· "
-        f"{r.provincia}</span></div><div class='bar'><span style='width:"
+        f"<div class='nom'>{corto(r.localidad)}{'*' if r.excluida else ''} "
+        f"<span class='prov'>· {r.provincia}</span></div>"
+        f"<div class='prov'>{'alrededor' if r.km < 15 else f'a ~{r.km:.0f} km al {r.rumbo}'}"
+        f"</div><div class='bar'><span style='width:"
         f"{r.celdas / tope * 100:.0f}%'></span></div></div>"
         f"<div class='val'>{num(r.celdas)}<small>máx {pct(r.maximo, 0)}"
         f"</small></div></div>"
         for k, r in enumerate(vista.head(25).itertuples()))
+    fuera = [corto(l) for l in vista.head(25).localidad[vista.head(25).excluida]]
+    nota_fuera = (f"<div class='nota' style='margin-top:.6rem'>* {', '.join(fuera)} "
+                  f"{'queda' if len(fuera) == 1 else 'quedan'} dentro de la franja "
+                  f"excluida: sus zonas en riesgo están fuera de ella, a la distancia y rumbo indicados.</div>"
+                  if fuera else "")
     st.markdown(f"<div class='nota' style='margin-top:.2rem'>Zonas de ~11 km "
-                f"en riesgo alto, agrupadas por la localidad más cercana.</div>"
-                f"<div class='zonas'>{filas_z}</div>", unsafe_allow_html=True)
+                f"en riesgo alto, agrupadas por la localidad más cercana "
+                f"(distancia mediana y rumbo desde el pueblo).</div>"
+                f"<div class='zonas'>{filas_z}</div>{nota_fuera}",
+                unsafe_allow_html=True)
 
 with col_mapa:
     capas = [
         pdk.Layer("BitmapLayer", image=pdk.types.String(meta["imagen"]),
                   bounds=meta["caja"]),
         pdk.Layer("PolygonLayer", data=[{
-            "poligono": FLARING, "titulo": "Zona excluida del modelo",
-            "detalle": "Flaring petrolero de Vaca Muerta: el satélite ve las "
-                       "antorchas de gas, no incendios."}],
-            get_polygon="poligono", get_fill_color=[146, 152, 162, 16],
-            get_line_color=[146, 152, 162, 110], line_width_min_pixels=1,
+            "poligono": FLARING, "titulo": "Franja excluida: el modelo no la analiza",
+            "detalle": "Filtro de flaring de Vaca Muerta (heredado de IA 1): al "
+                       "norte de −39,5° y al este de −70°. Incluye el Alto Valle "
+                       "y el Valle Medio."}],
+            get_polygon="poligono", get_fill_color=[146, 152, 162, 38],
+            get_line_color=[146, 152, 162, 150], line_width_min_pixels=1,
             stroked=True, pickable=True),
         pdk.Layer("ScatterplotLayer", data=df[["lat", "lon", "titulo",
                                                "detalle"]],
@@ -771,8 +801,10 @@ with col_mapa:
                              initial_view_state=vista_mapa, tooltip=TOOLTIP),
                     height=640, width="stretch")
     st.markdown("<p class='nota' style='margin-top:.4rem'>Pasá el mouse por el "
-                "mapa para ver el riesgo de cada zona. El recuadro gris del "
-                "norte es Vaca Muerta, excluida por el flaring petrolero."
+                "mapa para ver el riesgo de cada zona. La franja gris del norte "
+                "no se analiza: es el filtro del flaring petrolero de Vaca "
+                "Muerta (las antorchas de gas se ven como focos), y deja afuera "
+                "también al Alto Valle y al Valle Medio del río Negro."
                 + (" Puntos celestes: focos detectados por el satélite en las "
                    "últimas 24 h." if ver_focos and hay_focos else "")
                 + "</p>", unsafe_allow_html=True)
