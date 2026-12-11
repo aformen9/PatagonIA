@@ -417,6 +417,29 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 #riel.moviendo a.activo span, #riel a.activo:hover span {opacity: 1; transform: translate(0, -50%);}
 #riel a.activo span {color: var(--fuego);}
 
+/* ---------- tarjetas oscuras (sistema común) ---------- */
+.cab {display: flex; align-items: center; gap: .55rem; margin-bottom: .2rem;}
+.cab .ico {width: 26px; height: 26px; border-radius: 8px; display: grid;
+  place-items: center; background: rgba(255,107,44,.12); flex: none;}
+.cab .ico svg {width: 15px; height: 15px; fill: none; stroke: #FF6B2C;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;}
+.cab b {font-size: .95rem; font-weight: 600; color: var(--tinta); letter-spacing: -.01em;}
+.cab .info {width: 16px; height: 16px; border-radius: 50%; display: inline-grid;
+  place-items: center; font: 600 .62rem 'Geist', sans-serif; color: var(--fondo);
+  background: var(--tenue); border: 0 !important; cursor: pointer;}
+.cab .info:hover, .cab .info.activo {background: var(--brasa); color: var(--fondo);}
+.cab .cab-der {margin-left: auto; font: 500 .7rem var(--mono); color: var(--tenue);}
+/* la tarjeta mide lo mismo que el mapa y la lista llena lo que sobra */
+.st-key-pag_mapa [data-testid="stColumn"]:last-child > [data-testid="stVerticalBlock"] {
+  background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
+  padding: 1.1rem 1rem .6rem; gap: .7rem !important; box-sizing: border-box;
+  height: clamp(260px, calc(100vh - 11rem), 700px); flex: none;}
+.st-key-pag_mapa [data-testid="stColumn"]:last-child > [data-testid="stVerticalBlock"] > div:has(.st-key-lista_zonas) {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;}
+.st-key-pag_mapa .st-key-lista_zonas {flex: 1 1 0; min-height: 0; max-height: none !important;}
+.st-key-caja_mapa [data-testid="stDeckGlJsonChart"] {border-radius: 18px !important;
+  overflow: hidden;}
+
 /* ---------- tarjetas KPI de color sólido ---------- */
 .kpis {display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem;}
 @media (max-width: 1000px) {.kpis {grid-template-columns: repeat(2, 1fr);}}
@@ -513,7 +536,7 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .leyenda .umbral {position: absolute; top: -3px; bottom: -3px; width: 2px;
                   background: #ECEAE6; border-radius: 1px; transform: translateX(-1px);}
 .st-key-lista_zonas {overscroll-behavior: contain;
-  max-height: clamp(150px, calc(100vh - 17rem), 640px);
+  max-height: clamp(140px, calc(100vh - 19.5rem), 640px);
   overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2A2E35 transparent;}
 .st-key-lista_zonas [role="radiogroup"] {gap: 0 !important; flex-direction: column;
   flex-wrap: nowrap;}
@@ -618,6 +641,25 @@ def rumbo(dlat: float, dlon: float, lat: float) -> str:
 def en_franja(lat: float, lon: float) -> bool:
     """¿Cae en la franja excluida por el filtro de flaring (como en IA 1)?"""
     return lat > FLARING[0][1] and lon > FLARING[0][0]
+
+
+ICONO = {
+    "llama": '<path d="M12 3c1 3.5 4.5 5 4.5 9.5A4.5 4.5 0 0 1 12 17a4.5 4.5 0 0 1-4.5-4.5C7.5 10 9 9 9.5 7c1 1.5 2 2 2.5 2.5C12 7.5 12 5 12 3z"/><path d="M6 21h12"/>',
+    "lista": '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    "pin": '<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    "barras": '<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>',
+    "calendario": '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+}
+
+
+def cabecera(icono: str, titulo: str, info: str | None = None,
+             extra: str = "") -> str:
+    """Encabezado de tarjeta: ícono, título, ⓘ (abre una explicación) y algo a la derecha."""
+    i = (f"<span class='info termino' data-t='{info}' tabindex='0' "
+         f"aria-label='Qué es'>i</span>" if info else "")
+    return (f"<div class='cab'><span class='ico'><svg viewBox='0 0 24 24'>"
+            f"{ICONO[icono]}</svg></span><b>{titulo}</b>{i}"
+            f"<span class='cab-der'>{extra}</span></div>")
 
 
 def t(clave: str, texto: str) -> str:
@@ -1106,7 +1148,7 @@ def pagina_mapa() -> None:
     col_mapa, col_lado = st.columns([2.55, 1], gap="large")
     with col_lado:
         x_umbral = float(posicion(np.array(1.0))) * 100   # r = 1: riesgo alto
-        st.markdown(f"""<div class="leyenda"><div class="rotulo">Riesgo de foco este mes</div>
+        st.markdown(f"""<div class="leyenda">{cabecera('llama', 'Riesgo este mes', 'riesgo-alto', meta['mes_texto'][:3] + ' ' + str(meta['anio']))}
   <div style="position:relative">
     <div class="barra" style="background:{degradado_css()}"></div>
     <div class="umbral" style="left:{x_umbral:.1f}%"></div></div>
@@ -1118,8 +1160,8 @@ def pagina_mapa() -> None:
         ver_focos = (st.toggle(f"Focos de las últimas 24 h ({num(len(focos))})",
                                value=True) if hay_focos else False)
         vista = zonas
-        st.markdown("<div class='rotulo' style='margin-top:1.1rem'>Zonas a vigilar"
-                    "</div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='margin-top:.9rem'>{cabecera('lista', 'Zonas a vigilar', None, f'{len(vista)} grupos')}</div>",
+                    unsafe_allow_html=True)
         with st.container(key="lista_zonas"):
             sel_k = st.radio(
                 "Zonas a vigilar", list(range(len(vista) + 1)),
