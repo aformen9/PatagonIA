@@ -685,7 +685,12 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
 .mq-eje span.act {background: rgba(255,107,44,.2); color: #FFB35C;}
 
 /* 09 alertas */
-.al-kpis {margin: 14px 0 16px;}
+/* grilla común: abajo, alertas = 2 KPIs y bot = 1 KPI; 14 px en todas las direcciones */
+.al-kpis {margin: 14px 0 16px; gap: 14px !important; grid-template-columns: repeat(3, 1fr) !important;}
+.st-key-pag_alertas [data-testid="stHorizontalBlock"] {gap: 14px !important;}
+.st-key-pag_alertas [data-testid="stColumn"]:first-child {flex: 0 0 calc((100% - 28px) * 2 / 3 + 14px) !important;
+  width: auto !important; max-width: none !important;}
+.st-key-pag_alertas [data-testid="stColumn"]:last-child {flex: 1 1 0 !important; width: auto !important;}
 .al-kpis .pk {display: flex; flex-direction: column;}
 .al-k {font-weight: 600; letter-spacing: -.04em; line-height: 1; color: var(--tinta);
   font-size: clamp(1.5rem, 4.4vh, 2.2rem); margin: .4rem 0 .2rem;}
@@ -693,7 +698,7 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
 .al-ks {font-size: .7rem; color: var(--tenue);}
 .st-key-card_alertas, .st-key-card_bot {background: var(--panel); border: 1px solid var(--linea);
   border-radius: 18px; padding: 1rem 1.1rem .8rem; box-sizing: border-box;
-  height: clamp(250px, calc(100vh - 19rem), 560px) !important; flex: none !important;}
+  height: clamp(250px, calc(100vh - 19rem), 430px) !important; flex: none !important;}
 .st-key-card_alertas > div:last-child {flex: 1 1 0; min-height: 0;}
 .st-key-card_alertas > div:last-child [data-testid="stMarkdown"],
 .st-key-card_alertas > div:last-child [data-testid="stMarkdown"] > div,
@@ -2357,7 +2362,7 @@ with st.container(key="pag_alertas"):
     <div class="al-k">{num(dias)}<small> {'día' if dias == 1 else 'días'}</small></div>
     <span class="al-ks">{'desde el ' + desde if desde else 'sin registros todavía'} · corre cada hora</span></div>
 </div>""", unsafe_allow_html=True)
-    a1, a2 = st.columns([1.55, 1], gap="medium")
+    a1, a2 = st.columns([2, 1], gap="small")
     with a1, st.container(key="card_alertas"):
         vivos = ""
         if estado_focos is None and len(focos):
