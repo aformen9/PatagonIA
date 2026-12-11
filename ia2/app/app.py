@@ -2061,7 +2061,15 @@ componentes.html("""
     const alto = c.getBoundingClientRect().height;
     const m = Math.max((k.getBoundingClientRect().top - izq.top - alto) / 2, 12);
     c.style.marginTop = m + "px";
-    c.style.marginLeft = Math.max(m - sep, 0) + "px";
+    // a la izquierda se mide hasta donde termina el texto (la línea más
+    // larga del titular o del párrafo), no hasta el borde de su columna
+    const rango = D.createRange();
+    let finTexto = izq.left;
+    hero.children[0].querySelectorAll("h1, p, .aviso").forEach(el => {
+      rango.selectNodeContents(el);
+      for (const r of rango.getClientRects()) if (r.width > 0) finTexto = Math.max(finTexto, r.right);
+    });
+    c.style.marginLeft = (m - (izq.right + sep - finTexto)) + "px";
     // a la derecha se mide hasta la columna de puntos del índice
     const punto = D.querySelector("#riel a i");
     const borde = punto && P.getComputedStyle(riel).display !== "none"
