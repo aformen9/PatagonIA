@@ -731,6 +731,43 @@ div.st-key-pag_alertas {gap: 14px !important;}
 .bp b {display: block; font-size: .74rem; font-weight: 600; color: var(--tinta); line-height: 1.25;}
 .bpasos i {font: 400 .9rem 'Geist Mono', monospace; color: var(--tenue); font-style: normal;}
 
+/* 10 el proyecto */
+.mats {display: grid; grid-template-columns: 1fr 1.8rem 1fr 1.8rem 1fr; align-items: stretch;
+  margin-top: .2rem;}
+.mat {border-radius: 18px; padding: clamp(.9rem, 2.2vh, 1.3rem) 1.2rem; color: #0B0C0E;
+  display: flex; flex-direction: column; gap: .35rem; min-width: 0;}
+.mat .ket {font: 600 .68rem 'Geist', sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  opacity: .8;}
+.mat-p {font-weight: 600; letter-spacing: -.03em; line-height: 1.1;
+  font-size: clamp(1.15rem, 3.4vh, 1.6rem); margin-top: .2rem;}
+.mat-t {font-size: .78rem; opacity: .7;}
+.mat-n {font-weight: 600; letter-spacing: -.05em; line-height: 1; margin-top: auto;
+  padding-top: .7rem; font-size: clamp(2rem, 6.5vh, 3.3rem);}
+.mat-n small {display: block; font-size: .72rem; letter-spacing: 0; font-weight: 500;
+  opacity: .65; margin-top: .3rem;}
+.mat-pasa {font: 500 .68rem 'Geist Mono', monospace; border-top: 1px solid rgba(11,12,14,.2);
+  padding-top: .45rem; margin-top: .4rem; opacity: .85; min-height: 2.75em; box-sizing: content-box;}
+.mat .kbtn {align-self: flex-start; margin-top: .55rem; display: inline-flex; align-items: center;
+  gap: .5rem; cursor: pointer; background: #0B0C0E; color: #ECEAE6; border-radius: 8px;
+  border: 0 !important; padding: .42rem .8rem; font: 600 .66rem 'Geist', sans-serif;
+  letter-spacing: .08em; text-transform: uppercase;}
+.mat .kbtn b {width: 6px; height: 6px; border-radius: 50%; background: #ECEAE6;}
+.mat .kbtn:hover {color: #FFB35C;} .mat .kbtn:hover b {background: #FFB35C;}
+.mat-fl {align-self: center; text-align: center; font: 500 1.2rem 'Geist Mono', monospace;
+  color: var(--tenue);}
+.hall-t {font: 500 .68rem 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--tenue); margin: 1.1rem 0 .5rem;}
+.halls {display: grid; grid-template-columns: 1fr 1.8rem 1fr 1.8rem 1fr;}
+.halls .hall:nth-child(2) {grid-column: 3;} .halls .hall:nth-child(3) {grid-column: 5;}
+.mats {margin-top: .55rem !important;}
+.hall {background: var(--panel); border: 1px solid var(--linea); border-radius: 14px;
+  padding: .8rem 1rem;}
+.hall-n {font-weight: 600; letter-spacing: -.04em; color: #FFB35C; line-height: 1;
+  font-size: clamp(1.4rem, 4vh, 2rem);}
+.hall-d {font-size: .76rem; color: var(--suave); margin-top: .35rem; line-height: 1.4;}
+.hall.con {display: flex; align-items: center; border-color: rgba(255,107,44,.45);}
+.hall-c {font-size: clamp(.86rem, 2.2vh, 1rem); color: var(--tinta); line-height: 1.45;}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1577,6 +1614,62 @@ avisados, y guarda cada foco nuevo en el historial (<code>estado/alertas.csv</co
 que es lo que muestra esta página.</p>
 <p>GitHub ejecuta los horarios cuando tiene capacidad: en repositorios con poca
 actividad puede demorarse o saltear corridas.</p>"""),
+    "mineria": ("Minería de Datos y Big Data", """
+<p>Primera materia: armar el dataset y <b>descubrir patrones sin etiquetas</b>.
+Cada fila es un hexágono H3 de ~253 km² de la Patagonia, con su régimen de
+fuego 2012-2023 (focos VIIRS de NASA FIRMS) y su ambiente: elevación, clima,
+vegetación y distancia a rutas y pueblos.</p>
+<div class="ft-dato">1.980 hexágonos · 22 variables<br>K-Means: perfiles ambientales de las zonas<br>
+Apriori: reglas de asociación (lift &gt; 1, confianza &gt; 0,6)</div>
+<p>Todo en <b>KNIME</b> (<code>knime/PatagonIA_Mineria.knwf</code>). Dejó la hipótesis que
+después prueban los modelos: el fuego tiene perfiles de ambiente reconocibles.</p>"""),
+    "ia1": ("IA y Aprendizaje Automático I", """
+<p>Segunda materia: <b>clasificar</b> cada hexágono como de alta actividad o no
+("riesgo alto": más de 150 focos en 2012-2023, el 13,7 % de los hexágonos).</p>
+<div class="ft-dato">XGBoost: F1 0,60 ± 0,07 · AUC-PR 0,65<br>
+umbral 0,386 → recall 0,72 (un foco no anticipado cuesta más)<br>
+K-Means: cluster andino 24,2 % de riesgo alto vs. 6,5 % en la estepa</div>
+<p>Al <b>reconstruir el dataset desde la fuente</b> aparecieron los dos problemas
+de abajo (flaring y hexágonos faltantes), que cambiaron la conclusión. El
+resultado es un mapa fijo de susceptibilidad, con app en Streamlit.</p>"""),
+    "metricas": ("¿Por qué no se comparan las métricas?", f"""
+<p>IA 1 e IA 2 responden preguntas distintas:</p>
+<div class="ft-dato">IA 1: ¿qué zonas tienen mucha actividad? → mapa fijo, 13,7 % de positivos<br>
+IA 2: ¿habrá al menos un foco el mes que viene? → cada mes, {pct(met.get('tasa_pos', 0), 1)} de positivos</div>
+<p>Con tan pocos positivos, una PR-AUC de {num(met.get('pr_auc', 0), 2)} es <b>{num(veces_azar)} veces el
+azar</b>. Cada PR-AUC se lee contra su propio azar, que es la tasa de positivos.</p>
+<p><b>Qué cambió de IA 1 a IA 2:</b> de hexágonos H3 de ~253 km² a una grilla de 0,1°
+(~11 km); del total 2012-2023 a una serie mensual 2012-2026; de XGBoost tabular a
+redes convolucionales y recurrentes; de validación cruzada a una división por
+años más validación espacial; y de un mapa fijo a un pronóstico mensual con
+alertas en vivo.</p>"""),
+    "flaring": ("56,7 % era flaring", """
+<p>Al reconstruir el dataset en IA 1 se vio que más de la mitad de las
+detecciones del satélite eran <b>antorchas de gas</b> de la cuenca de Vaca
+Muerta, no incendios.</p>
+<div class="ft-dato">561 hexágonos activos los doce años<br>~78-80 % de las detecciones, de noche<br>
+confianza del sensor menor al 1,5 %</div>
+<p>Se probó separarlas por firma espectral y no discriminaba (16,69 % contra
+16,57 % de positivos). Se excluyeron con un filtro geográfico explícito, el mismo
+que usa IA 2: latitud &gt; −39,5° y longitud &gt; −70°.</p>"""),
+    "omision": ("28 % del dataset faltaba", """
+<p>La descarga original de FIRMS que usó Minería (ID 767267) tenía 1.980
+hexágonos. Al volver a descargar el archivo completo (ID 775078) aparecieron
+<b>2.542</b>.</p>
+<div class="ft-dato">562 hexágonos faltantes, casi todos en el corredor andino húmedo<br>
+precipitación: 1.038 mm contra 430 mm<br>humedad: 83 % contra 62 %</div>
+<p>No fue un error metodológico de Minería, sino una descarga incompleta. Pero
+faltaba justo la zona con más actividad acumulada.</p>"""),
+    "inversion": ("La conclusión se invirtió", """
+<p>Con el dataset completo y sin flaring, el perfil de mayor riesgo dejó de ser
+cálido, seco y bajo, y pasó a ser <b>húmedo, boscoso y remoto</b>.</p>
+<p>Mirando diez años juntos, domina la <b>disponibilidad de combustible</b> y no
+el clima puntual: la estepa se prende fácil pero cada evento es chico; el bosque
+andino arde con más dificultad, pero con eventos grandes y persistentes.</p>
+<div class="ft-dato">se confirma con 3 métodos independientes:<br>correlación de Pearson ·
+clustering (que nunca ve el objetivo) · clasificación supervisada</div>
+<p>IA 2 lo retoma: la estacionalidad y la historia de cada lugar
+(climatología) son parte central de lo que mira la red.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -2420,73 +2513,44 @@ Riesgo pronosticado para la zona en {meta['mes_texto']}: {ej_riesgo}</div>
 <div class="bpasos">{pasos}</div>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ proyecto
+def tarjeta_materia(color: str, materia: str, pregunta: str, tecnica: str, n: str,
+                    n_et: str, clave: str, pasa: str = "") -> str:
+    """Una materia del proyecto: pregunta, técnica, un número y qué le pasó a la siguiente."""
+    return (f"<div class='mat c-{color}'><div class='ket'>{materia}</div>"
+            f"<div class='mat-p'>{pregunta}</div><div class='mat-t'>{tecnica}</div>"
+            f"<div class='mat-n'>{n}<small>{n_et}</small></div>"
+            + (f"<div class='mat-pasa'>{pasa}</div>" if pasa else "")
+            + f"<span class='kbtn termino' data-t='{clave}' tabindex='0'><b></b>Ver más</span></div>")
+
+
 with st.container(key="pag_proyecto"):
     seccion("proyecto", "De Minería de Datos a IA 2",
-            "PatagonIA empezó como un dataset para entender el fuego en la "
-            "Patagonia. Este trabajo lo lleva de describir dónde se quema a "
-            "pronosticar dónde y cuándo, y a avisar en el momento.")
-    st.markdown(f"""
-<div class="etapas aparece">
-  <div class="etapa">
-    <div class="cuando">Minería de Datos y Big Data</div>
-    <h3>¿Qué ambientes se queman?</h3>
-    <div class="pregunta">Descubrir patrones sin etiquetas.</div>
-    <ul><li>Dataset de hexágonos H3 (~253 km²) con focos VIIRS 2012-2023,
-    clima, vegetación, relieve y distancia a rutas y pueblos.</li>
-    <li>K-Means para perfiles ambientales y Apriori para reglas de
-    asociación (KNIME).</li></ul>
-    <div class="res">Perfiles de zonas con fuego: la hipótesis física que
-    después usan los modelos.</div>
-  </div>
-  <div class="etapa">
-    <div class="cuando">IA y Aprendizaje Automático I</div>
-    <h3>¿Dónde hay más actividad?</h3>
-    <div class="pregunta">Clasificar cada hexágono como de alta actividad o
-    no.</div>
-    <ul><li>1.981 hexágonos; "riesgo alto" si superaba 150 focos en 2012-2023
-    (13,7 % de positivos).</li>
-    <li>Clasificadores base, Random Forest y XGBoost, con validación
-    cruzada.</li></ul>
-    <div class="res">XGBoost: F1 0,60 · AUC-PR 0,65. Un mapa fijo de
-    susceptibilidad.</div>
-  </div>
-  <div class="etapa actual">
-    <div class="cuando">IA y Aprendizaje Automático II · este trabajo</div>
-    <h3>¿Dónde y cuándo?</h3>
-    <div class="pregunta">Pronosticar el mes que viene, zona por zona.</div>
-    <ul><li>Grilla de {num(len(df))} zonas de ~11 km y 179 meses
-    (2012-2026).</li>
-    <li>Redes convolucionales y recurrentes (CNN, LSTM, CNN + LSTM) contra
-    persistencia, climatología y XGBoost.</li>
-    <li>En producción: app, bot de Telegram y actualización mensual
-    automática.</li></ul>
-    <div class="res">CNN: PR-AUC {num(met.get('pr_auc', 0), 2)} con
-    {pct(met.get('tasa_pos', 0), 1)} de positivos ({num(veces_azar)}× el
-    azar), medido en 2024-2026.</div>
-  </div>
+            "Tres materias, un mismo problema: de describir dónde se quema a "
+            "pronosticar dónde y cuándo, y avisar en el momento.")
+    st.markdown(f"""<div class="mats">
+{tarjeta_materia('grafito', 'Minería de Datos y Big Data', '¿Qué ambientes se queman?',
+                 'K-Means + Apriori en KNIME', '1.980', 'hexágonos H3 · 22 variables', 'mineria',
+                 'A IA 1: el dataset y la hipótesis de los perfiles')}
+<div class="mat-fl">→</div>
+{tarjeta_materia('brasa', 'IA y Aprendizaje Automático I', '¿Dónde hay más actividad?',
+                 'Random Forest y XGBoost con validación cruzada', 'F1 0,60', 'XGBoost · AUC-PR 0,65', 'ia1',
+                 'A IA 2: el filtro de flaring y qué variables importan')}
+<div class="mat-fl">→</div>
+{tarjeta_materia('fuego', 'IA y Aprendizaje Automático II · este trabajo', '¿Dónde y cuándo?',
+                 'CNN contra LSTM, CNN + LSTM, XGBoost y líneas de base',
+                 f"{num(veces_azar)}×", f"el azar · PR-AUC {num(met.get('pr_auc', 0), 2)}", 'metricas',
+                 'En producción: app, bot de alertas y pronóstico mensual')}
 </div>
-""", unsafe_allow_html=True)
-    st.markdown("<p class='nota' style='margin-top:.6rem;max-width:860px'>Las "
-                "métricas no se comparan de forma directa: en IA 1 se clasificaba "
-                "un mapa fijo (14 % de positivos) y acá se pronostica cada mes, "
-                "donde solo el 0,5 % de las zonas tiene fuego. Por eso cada PR-AUC "
-                "se lee contra su propio azar.</p>", unsafe_allow_html=True)
-    with st.expander("Qué cambió de IA 1 a IA 2, punto por punto"):
-        st.dataframe(pd.DataFrame({
-            "": ["Pregunta", "Unidad espacial", "Tiempo", "Datos", "Modelo",
-                 "Validación", "Salida"],
-            "IA 1": ["¿Qué zonas tienen mucha actividad?", "Hexágono H3 ~253 km²",
-                     "Total 2012-2023 (estático)", "Focos + clima, vegetación, "
-                     "relieve, distancias", "XGBoost (tabular)",
-                     "Validación cruzada de 5 folds", "Mapa fijo de susceptibilidad"],
-            "IA 2": ["¿Habrá al menos un foco el mes que viene?",
-                     "Celda de 0,1° (~11 km, ~100 km²)",
-                     "Mensual, 2012-2026", "Focos (secuencia de 6 meses) + "
-                     "climatología; se probó clima y elevación",
-                     "CNN, LSTM y CNN + LSTM (Keras)",
-                     "Temporal (train/val/test por años) + espacial por bloques",
-                     "Pronóstico mensual, app y alertas en vivo"]}),
-            hide_index=True, width="stretch")
+<div class="hall-t">Lo que cambió en el camino</div>
+<div class="halls">
+  <div class="hall"><div class="hall-n">56,7 %</div><div class="hall-d">de las detecciones eran
+    {t('flaring', 'antorchas de gas')}, no incendios</div></div>
+  <div class="hall"><div class="hall-n">28 %</div><div class="hall-d">del dataset de Minería
+    {t('omision', 'faltaba')}: el corredor andino húmedo</div></div>
+  <div class="hall con"><div class="hall-c">La conclusión de Minería se
+    {t('inversion', 'invirtió')}: el mayor riesgo no está en la estepa cálida y seca, sino en el
+    bosque andino húmedo y remoto.</div></div>
+</div>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ modelo
 with st.container(key="pag_modelo"):
