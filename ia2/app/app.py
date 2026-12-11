@@ -807,6 +807,40 @@ div.st-key-pag_alertas {gap: 14px !important;}
 .esp-res {font-size: .8rem; color: var(--suave); margin-top: .6rem; line-height: 1.45;}
 .esp-res b {color: var(--tinta);}
 
+/* 12 límites y ficha */
+.fin {display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 14px; margin-top: .4rem;}
+.fin-c {background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
+  padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .7rem; min-width: 0;}
+.lims {display: flex; flex-direction: column; gap: .75rem;}
+.lim {display: flex; gap: .65rem; align-items: flex-start;}
+.lim .ico, .fin-c .lim .ico {width: 26px; height: 26px; border-radius: 8px; display: grid;
+  place-items: center; background: rgba(255,107,44,.12); flex: none;}
+.lim .ico svg {width: 14px; height: 14px; fill: none; stroke: #FF6B2C; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;}
+.lim b {display: block; font-size: .84rem; font-weight: 600; color: var(--tinta);}
+.lim span {font-size: .76rem; color: var(--tenue); line-height: 1.45;}
+.fin .ficha {display: grid; grid-template-columns: auto 1fr; gap: .45rem .9rem; margin: 0;}
+.fin .ficha dt {font: 400 .66rem 'Geist Mono', monospace; color: var(--tenue); text-transform: uppercase;
+  letter-spacing: .06em; padding-top: .12rem;}
+.fin .ficha dd {margin: 0; font: 400 .76rem/1.45 'Geist Mono', monospace; color: var(--tinta);}
+.eq b {display: block; font-size: .9rem; font-weight: 600; color: var(--tinta);}
+.eq span {font-size: .78rem; color: var(--suave);}
+.repo {display: flex; flex-direction: column; gap: .3rem; border-top: 1px solid var(--linea);
+  padding-top: .6rem;}
+.repo div {display: flex; justify-content: space-between; gap: .5rem; font-size: .74rem;
+  color: var(--tenue);}
+.repo code {font-size: .72rem !important;}
+.repo-link {margin-top: auto; font: 500 .74rem 'Geist Mono', monospace; color: #FFB35C !important;
+  text-decoration: none;}
+.repo-link:hover {color: #FF6B2C !important;}
+.aviso-fin {display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin-top: 14px;
+  padding: .7rem 1rem; border: 1px solid rgba(255,107,44,.4); border-radius: 12px;
+  background: rgba(255,107,44,.06); font-size: .82rem; color: var(--suave);}
+.aviso-fin b {color: var(--tinta); font-weight: 500;}
+.aviso-fin .tag {font: 500 .64rem 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase;
+  color: #FFB35C; border: 1px solid rgba(255,179,92,.5); border-radius: 3px; padding: .1rem .4rem;}
+.aviso-fin .aviso-dat {margin-left: auto; font: 400 .66rem 'Geist Mono', monospace; color: var(--tenue);}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -2731,39 +2765,59 @@ with st.container(key="pag_modelo"):
         st.markdown(espacial_html(), unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ límites
+ICONO.update({
+    "ojo": '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
+    "nube": '<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 18z"/>',
+    "prohibido": '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
+    "carpeta": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    "gente": '<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.5A5 5 0 0 1 21 19"/>',
+})
+
 with st.container(key="pag_limites"):
     seccion("limites", "Qué no es y con qué está hecho",
-            "Lo que no hay que pedirle al modelo, y la ficha técnica.")
-    n1, n2 = st.columns(2, gap="large")
-    with n1:
-        st.markdown("""
-<div class="panel"><div class="rotulo">Qué no es</div>
-<p style="margin:.7rem 0 0">Las etiquetas son <b>detecciones satelitales</b>,
-no incendios confirmados: incluyen quemas agrícolas, y se pierden focos bajo
-nubes o humo. No usa el pronóstico del tiempo (probamos agregar clima y no
-mejoró). Es un trabajo académico y <b>no reemplaza al Servicio Nacional de
-Manejo del Fuego</b>. Ante un incendio, llamá al <b>911</b>.</p>
-</div>""", unsafe_allow_html=True)
-    with n2:
-        mm = meta["metricas"]
-        st.markdown(f"""
-<div class="panel"><div class="rotulo">Ficha técnica</div>
-<dl class="ficha" style="margin-top:.8rem">
-  <dt>Modelo</dt><dd>{meta['modelo']} · {num(mm.get('parametros', 0))} parámetros</dd>
-  <dt>Datos</dt><dd>train 2012-2021 · val 2022-2023 · test 2024-2026</dd>
-  <dt>Umbral</dt><dd>{pct(meta['umbral'], 2)} (recall 70 % en validación)</dd>
-  <dt>Export</dt><dd>TensorFlow Lite · {num(mm.get('kb_tflite', 0))} KB</dd>
-  <dt>Stack</dt><dd>Keras · Streamlit · GitHub Actions</dd>
-</dl></div>""", unsafe_allow_html=True)
-
-    st.markdown(f"""
-<div class="pie">
-  <div><b>PatagonIA</b> · Trabajo final de IA y Aprendizaje Automático II · UCA
-  Rosario, 2026 · Grupo 3: Juan Cruz Chocobares, Agustín Formenti y Victoria
-  Ortiz.</div>
-  <div>Datos: NASA FIRMS (VIIRS) · Mapa base © OpenStreetMap, © CARTO ·
-  Pronóstico de {mes_largo}.</div>
-</div>""", unsafe_allow_html=True)
+            "Lo que no hay que pedirle al modelo, la ficha técnica y el equipo.")
+    mm, prueba_m = meta["metricas"], meta["metricas"].get("test", {})
+    limites = "".join(
+        f"<div class='lim'><span class='ico'><svg viewBox='0 0 24 24'>{ICONO[ic]}</svg></span>"
+        f"<div><b>{ti}</b><span>{tx}</span></div></div>"
+        for ic, ti, tx in [
+            ("ojo", "Detecta focos, no incendios",
+             f"Son {t('satelite', 'detecciones satelitales')}: incluyen quemas agrícolas y se pierden focos bajo nubes o humo."),
+            ("nube", "No usa el pronóstico del tiempo",
+             f"Se probó sumar clima de NASA POWER y {t('memoria', 'no mejoró')}."),
+            ("prohibido", "No analiza la franja de flaring",
+             f"El Alto Valle y el Valle Medio quedan dentro de la {t('franja', 'franja excluida')}."),
+            ("reloj", "Los datos de 2026 son preliminares",
+             f"Desde agosto son {t('nrt', 'de tiempo casi real')} y pueden contar de menos.")])
+    ficha = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in [
+        ("Modelo", f"{meta['modelo']} · {num(mm.get('parametros', 0))} parámetros · ensamble de 3 semillas"),
+        ("Entrada", "recuadro 15 × 15 · focos del último mes, tierra, climatología + mes"),
+        ("Datos", f"{num(len(df))} zonas de 0,1° × {num(len(H['meses']))} meses · NASA FIRMS VIIRS"),
+        ("División", "train 2012-21 · val 2022-23 · prueba 2024-26 · validación espacial 5 grupos"),
+        ("Umbral", f"{pct(meta['umbral'], 2)} · recall 70 % en validación"),
+        ("Prueba", f"PR-AUC {num(prueba_m.get('pr_auc', 0), 3)} · ROC-AUC {num(prueba_m.get('roc_auc', 0), 2)} · "
+                   f"recall {pct(prueba_m.get('recall', 0), 0)} · precisión {pct(prueba_m.get('precision', 0), 1)}"),
+        ("Export", f"TensorFlow Lite · {num(mm.get('kb_tflite', 0))} KB"),
+        ("Stack", "Keras · scikit-learn · XGBoost · Streamlit · pydeck · GitHub Actions"),
+    ])
+    st.markdown(f"""<div class="fin">
+  <div class="fin-c">{cabecera('prohibido', 'Qué no es')}<div class="lims">{limites}</div></div>
+  <div class="fin-c">{cabecera('red', 'Ficha técnica', None, 'modelo en uso')}<dl class="ficha">{ficha}</dl></div>
+  <div class="fin-c">{cabecera('gente', 'El equipo y el repo')}
+    <div class="eq"><b>Grupo 3</b><span>Juan Cruz Chocobares · Agustín Formenti · Victoria Ortiz</span></div>
+    <div class="eq"><b>UCA Rosario · 2026</b><span>Licenciatura en Ciencia de Datos</span></div>
+    <div class="repo">
+      <div><code>knime/</code><span>Minería de Datos y Big Data</span></div>
+      <div><code>notebooks/ · app/</code><span>IA y Aprendizaje Automático I</span></div>
+      <div><code>ia2/</code><span>IA y Aprendizaje Automático II</span></div>
+    </div>
+    <a class="repo-link" href="https://github.com/aformen9/PatagonIA" target="_blank" rel="noopener">github.com/aformen9/PatagonIA ↗</a>
+  </div>
+</div>
+<div class="aviso-fin"><span class="tag">Académico</span><span>Trabajo académico · <b>no reemplaza al
+  Servicio Nacional de Manejo del Fuego</b> · ante un incendio, llamá al <b>911</b>.</span>
+  <span class="aviso-dat">Datos: NASA FIRMS (VIIRS) · mapa © OpenStreetMap, © CARTO · pronóstico de {mes_largo}</span></div>""",
+                unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ índice
 # Línea de tiempo fija a la derecha: un punto por sección, se enciende la
