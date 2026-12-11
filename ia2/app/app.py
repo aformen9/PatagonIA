@@ -436,7 +436,14 @@ div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
   height: clamp(260px, calc(100vh - 11rem), 700px); flex: none;}
 .st-key-pag_mapa [data-testid="stColumn"]:last-child > [data-testid="stVerticalBlock"] > div:has(.st-key-lista_zonas) {
   flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;}
-.st-key-pag_mapa .st-key-lista_zonas {flex: 1 1 0; min-height: 0; max-height: none !important;}
+.st-key-pag_mapa .st-key-lista_zonas {flex: 1 1 0; min-height: 0; max-height: none !important;
+  margin-top: 1rem;}
+/* cada fila ocupa todo el ancho de la tarjeta */
+.st-key-lista_zonas [data-testid="stElementContainer"], .st-key-lista_zonas [data-testid="stRadio"],
+.st-key-lista_zonas [data-testid="stRadio"] > div, .st-key-lista_zonas [role="radiogroup"],
+.st-key-lista_zonas [role="radiogroup"] > div {width: 100% !important; max-width: none !important;
+  box-sizing: border-box;}
+.st-key-pag_mapa .sombra-lista {background: linear-gradient(rgba(18,20,24,0), #121418);}
 .st-key-caja_mapa [data-testid="stDeckGlJsonChart"] {border-radius: 18px !important;
   overflow: hidden;}
 
