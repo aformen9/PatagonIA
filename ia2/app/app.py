@@ -125,9 +125,9 @@ code {font-family: var(--mono) !important; background: var(--panel2) !important;
 .nav {display: flex; justify-content: space-between; align-items: center;
       gap: 1.2rem; flex-wrap: wrap; padding: .9rem 0;
       border-bottom: 1px solid var(--linea);}
-.marca {display: flex; align-items: center; gap: .55rem; font-weight: 600;
-        font-size: 1.05rem; color: var(--tinta); letter-spacing: -.01em;}
-.marca .glifo {width: 10px; height: 10px; background: var(--fuego);
+.marca {display: flex; align-items: center; gap: .65rem; font-weight: 600;
+        font-size: 1.42rem; color: var(--tinta); letter-spacing: -.025em;}
+.marca .glifo {width: 13px; height: 13px; background: var(--fuego);
                border-radius: 2px; transform: rotate(45deg);}
 .marca b {color: var(--fuego); font-weight: 600;}
 .estado {display: inline-flex; align-items: center; gap: .5rem;
@@ -341,6 +341,9 @@ div[class*="st-key-pag_"] {min-height: 100vh; justify-content: center;
 .sec h2 {font-size: clamp(1.3rem, min(2.4vw, 4.6vh), 2.1rem); margin: .5rem 0 .25rem;}
 .sec p.sub {margin-bottom: .2rem; font-size: .93rem;}
 div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
+/* Inicio: la barra con la marca va arriba; el resto se centra debajo */
+div.st-key-pag_inicio {justify-content: flex-start; padding-top: .6rem;}
+div.st-key-pag_inicio > div:nth-child(2) {margin: auto 0;}
 .hero h1 {font-size: clamp(1.6rem, min(3.7vw, 6.6vh), 3.25rem); margin: .6rem 0 .8rem;}
 .bajada {font-size: clamp(.9rem, 2.4vh, 1.04rem);}
 .cifra .n {font-size: clamp(1.4rem, 4.4vh, 2rem);}
