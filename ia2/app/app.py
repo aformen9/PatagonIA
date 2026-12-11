@@ -546,6 +546,47 @@ div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdownContainer"
   letter-spacing: -.02em;}
 .pk-datos span {font-size: .68rem; color: var(--tenue);}
 
+/* 06 provincias: tarjetas clicables */
+div[class*="st-key-pv_"] {position: relative; gap: 0 !important;}
+div[class*="st-key-pv_"] [data-testid="stElementContainer"]:has(button) {position: absolute;
+  inset: 0; z-index: 2; margin: 0 !important;}
+div[class*="st-key-pv_"] [data-testid="stElementContainer"]:has(button) *,
+div[class*="st-key-pv_"] button {width: 100% !important; height: 100% !important;}
+div[class*="st-key-pv_"] button {opacity: 0; cursor: pointer;}
+.pv {background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
+  padding: clamp(.7rem, 1.8vh, 1.1rem) 1.1rem; box-sizing: border-box;
+  height: clamp(150px, calc((100vh - 13.5rem) / 2), 270px); display: flex;
+  flex-direction: column; transition: border-color .15s, transform .15s;}
+div[class*="st-key-pv_"]:hover .pv {border-color: rgba(255,107,44,.6);}
+div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
+.pv.top {background: #FF6B2C; color: #0B0C0E; border-color: #FF6B2C;}
+.pv-cab {display: flex; justify-content: space-between; align-items: center; gap: .5rem;}
+.pv-cab b {font-weight: 600; font-size: .95rem; color: var(--tinta);}
+.pv.top .pv-cab b, .pv.top .pv-n {color: #0B0C0E;}
+.pv-pill {font: 500 .64rem 'Geist Mono', monospace; padding: .16rem .5rem; border-radius: 999px;
+  background: rgba(255,255,255,.07); color: var(--suave); white-space: nowrap;}
+.pv.top .pv-pill {background: rgba(11,12,14,.14); color: #0B0C0E;}
+.pv-n {font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--tinta);
+  font-size: clamp(1.7rem, 5.4vh, 2.8rem); margin: auto 0 .2rem;}
+.pv-n small {font-size: .76rem; letter-spacing: 0; font-weight: 500; color: var(--tenue);
+  margin-left: .45rem;}
+.pv.top .pv-n small {color: rgba(11,12,14,.65);}
+.pv-cmp {display: flex; flex-direction: column; gap: .22rem; margin-top: .35rem;}
+.pv-f {display: grid; grid-template-columns: 5.6rem 1fr 2.2rem; align-items: center; gap: .5rem;}
+.pv-f span {font: 400 .64rem 'Geist Mono', monospace; color: var(--tenue);}
+.pv-f div {height: 5px; background: rgba(255,255,255,.06); border-radius: 3px; overflow: hidden;}
+.pv-f i {display: block; height: 100%; background: #FF6B2C; border-radius: 3px;}
+.pv-f.prom i {background: #5C626C;}
+.pv-f b {font: 600 .72rem 'Geist Mono', monospace; color: var(--tinta); text-align: right;}
+.pv.top .pv-f span {color: rgba(11,12,14,.65);} .pv.top .pv-f b {color: #0B0C0E;}
+.pv.top .pv-f div {background: rgba(11,12,14,.15);} .pv.top .pv-f i {background: #0B0C0E;}
+.pv.top .pv-f.prom i {background: rgba(11,12,14,.45);}
+.pv-pie {display: flex; justify-content: space-between; align-items: center; margin-top: .45rem;}
+.pv-cambio {font: 600 .7rem 'Geist Mono', monospace;}
+.pv-ir {font: 500 .66rem 'Geist Mono', monospace; color: var(--brasa); opacity: .55;
+  transition: opacity .15s;}
+.pv.top .pv-ir {color: #0B0C0E;}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1085,6 +1126,42 @@ zonas["nombre"] = [f"{r.rumbo.capitalize()} de {corto(r.localidad)}" if r.exclui
 top3 = [f"el {r.rumbo} de <em>{corto(r.localidad)}</em>" if r.excluida
         else f"<em>{corto(r.localidad)}</em>" for r in zonas.head(3).itertuples()]
 
+# ------------------------------------------------------------------ provincias (datos)
+@st.cache_data
+def resumen_provincias(_df: pd.DataFrame, _h: dict, mes: str) -> pd.DataFrame:
+    """Por provincia: zonas en riesgo alto, fuego del último año contra el
+    promedio 2012-2025 y la caja geográfica (para acercar el mapa)."""
+    kp = _h["provincia"][_df.f, _df.c]
+    ult12 = set(serie.clave.iloc[-12:])
+    t_ult = np.isin(_h["meses"][_h["t"]], list(ult12))
+    t_hist = np.array([int(m[:4]) <= 2025 for m in _h["meses"][_h["t"]]])
+    pv_t = _h["provincia"][_h["f"], _h["c"]]
+    filas = []
+    for k, nombre in enumerate(_h["provincias"]):
+        sub = _df[kp == k]
+        if not len(sub):
+            continue
+        filas.append({"prov": nombre, "zonas": len(sub), "alto": int((sub.r >= 1).sum()),
+                      "pct_alto": float((sub.r >= 1).mean()),
+                      "ultimo": int((t_ult & (pv_t == k)).sum()),
+                      "prom": float((t_hist & (pv_t == k)).sum() / 14),
+                      "lat0": sub.lat.min(), "lat1": sub.lat.max(),
+                      "lon0": sub.lon.min(), "lon1": sub.lon.max()})
+    out = pd.DataFrame(filas).sort_values("alto", ascending=False).reset_index(drop=True)
+    out["cambio"] = out.ultimo / out.prom.clip(lower=1e-9) - 1
+    return out
+
+
+PROV = resumen_provincias(df, H, meta["mes"])
+
+
+def ir_a_provincia(nombre: str) -> None:
+    """Clic en una tarjeta de provincia: el mapa se acerca a ella."""
+    st.session_state["prov_mapa"] = nombre
+    st.session_state["zona_elegida"] = None   # sin selección: tocar "Toda la Patagonia" vuelve
+    st.session_state["ir_a"] = "mapa"
+
+
 # ------------------------------------------------------------------ KPIs
 @st.cache_data
 def acierto_prueba(_pr: dict, _h: dict, mascara: np.ndarray, umbral: float,
@@ -1290,6 +1367,16 @@ vecinas. Si se mezclaran meses al azar, el modelo vería en entrenamiento meses
 prueba simula el uso real: pronosticar un futuro que nunca vio.</p>
 <p>Además se hizo una <b>validación espacial</b>: se entrenó sin cinco bloques del
 mapa y se midió ahí (página Cómo funciona).</p>"""),
+    "nrt": ("Datos en tiempo casi real", f"""
+<p>NASA FIRMS publica los focos VIIRS en dos versiones. El <b>archivo
+estándar</b> es la versión definitiva, revisada, y llega con unos meses de
+atraso. Los datos en <b>tiempo casi real</b> (NRT) están disponibles en horas,
+pero son preliminares.</p>
+<div class="ft-dato">hasta agosto de 2026: archivo estándar<br>
+desde fines de agosto: tiempo casi real (S-NPP, y desde noviembre también NOAA-20)</div>
+<p>Los datos casi reales pueden contar <b>de menos</b>. Parte de la baja del
+último año frente al promedio puede venir de la fuente y no de menos fuego.
+La app y el bot usan estos datos porque son los únicos disponibles al momento.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -1373,9 +1460,12 @@ def pagina_mapa() -> None:
             sel_k = st.radio(
                 "Zonas a vigilar", list(range(len(vista) + 1)),
                 label_visibility="collapsed", key="zona_elegida",
+                on_change=lambda: st.session_state.pop("prov_mapa", None),
                 format_func=lambda k: ("Toda la Patagonia" if k == 0 else
                                        f"{k:02d} {vista.nombre.iloc[k - 1]}"),
-                captions=["tocá una zona para acercar"] + [
+                captions=[(f"vista: {st.session_state['prov_mapa']} · tocá para volver"
+                           if st.session_state.get("prov_mapa") else
+                           "tocá una zona para acercar")] + [
                     f"{r.provincia} · {num(r.celdas)} zonas · máx {pct(r.maximo, 0)}"
                     for r in vista.itertuples()])
         elegida = vista.iloc[sel_k - 1] if sel_k else None
@@ -1445,6 +1535,19 @@ def pagina_mapa() -> None:
                 get_position="[lon, lat]", get_radius=32000, filled=False,
                 stroked=True, get_line_color=[236, 234, 230, 230],
                 line_width_min_pixels=1.5))
+        elif st.session_state.get("prov_mapa") in set(PROV.prov):
+            pv = PROV[PROV.prov == st.session_state["prov_mapa"]].iloc[0]
+            lat_c, lon_c = (pv.lat0 + pv.lat1) / 2, (pv.lon0 + pv.lon1) / 2
+            ancho = max(pv.lon1 - pv.lon0, (pv.lat1 - pv.lat0) * 1.5, 1.5)
+            vista_mapa = pdk.ViewState(latitude=float(lat_c), longitude=float(lon_c),
+                                       zoom=float(8.4 - np.log2(ancho)),
+                                       transition_duration=900)
+            capas.append(pdk.Layer(
+                "GeoJsonLayer", {"type": "FeatureCollection", "features": [
+                    f for f in provincias_geo()["features"]
+                    if f["properties"]["nombre"] == pv.prov]},
+                stroked=True, filled=False, get_line_color=[255, 179, 92, 230],
+                line_width_min_pixels=2))
         else:
             vista_mapa = pdk.ViewState(latitude=-46.4, longitude=-67.2, zoom=3.95,
                                        min_zoom=3.3, transition_duration=900)
@@ -1766,69 +1869,34 @@ with st.container(key="pag_serie"):
     st.markdown(periodos_html(), unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ provincias
+def tarjeta_provincia(r, destacada: bool) -> str:
+    """Mini dashboard de una provincia: riesgo de este mes y último año."""
+    tope = max(r.ultimo, r.prom, 1)
+    color = ROJO if r.cambio > .1 else (VERDE if r.cambio < -.1 else SUAVE)
+    return f"""
+<div class="pv{' top' if destacada else ''}">
+  <div class="pv-cab"><b>{r.prov}</b><span class="pv-pill">{pct(r.pct_alto, 0)} de sus zonas</span></div>
+  <div class="pv-n">{num(r.alto)}<small>zonas en riesgo alto</small></div>
+  <div class="pv-cmp">
+    <div class="pv-f"><span>últ. 12 meses</span><div><i style="width:{r.ultimo / tope * 100:.0f}%"></i></div><b>{num(r.ultimo)}</b></div>
+    <div class="pv-f prom"><span>prom. anual</span><div><i style="width:{r.prom / tope * 100:.0f}%"></i></div><b>{num(r.prom)}</b></div>
+  </div>
+  <div class="pv-pie"><span class="pv-cambio" style="color:{color if not destacada else '#0B0C0E'}">{'+' if r.cambio > 0 else ''}{num(r.cambio * 100)} % vs. promedio</span>
+    <span class="pv-ir">Ver en el mapa →</span></div>
+</div>"""
+
+
 with st.container(key="pag_provincias"):
     seccion("provincias", "Provincia por provincia",
-            "Dónde está el riesgo de este mes y cuánto fuego hubo en el último "
-            "año, comparado con el promedio anual 2012-2025.")
-    pc = df.copy()
-    pc_prov = H["provincia"][pc.f, pc.c]
-    pc["prov"] = [H["provincias"][k] if k >= 0 else "?" for k in pc_prov]
-    ult12 = set(serie.clave.iloc[-12:])
-    t_ult = np.isin(H["meses"][H["t"]], list(ult12))
-    t_hist = np.array([int(m[:4]) <= 2025 for m in H["meses"][H["t"]]])
-    pv_t = H["provincia"][H["f"], H["c"]]
-    filas = []
-    for k, nombre in enumerate(H["provincias"]):
-        sub = pc[pc.prov == nombre]
-        if not len(sub):
-            continue
-        filas.append({
-            "Provincia": nombre, "zonas": len(sub),
-            "alto": int((sub.r >= 1).sum()),
-            "pct_alto": float((sub.r >= 1).mean()),
-            "ultimo": int((t_ult & (pv_t == k)).sum()),
-            "prom": float((t_hist & (pv_t == k)).sum() / 14)})
-    prov_df = pd.DataFrame(filas).sort_values("alto", ascending=False)
-    prov_df["cambio"] = prov_df.ultimo / prov_df.prom.clip(lower=1e-9) - 1
-    p1, p2 = st.columns([1.25, 1], gap="large")
-    with p1:
-        sel_prov = alt.selection_point(fields=["Provincia"], on="pointerover",
-                                       empty=True)
-        base_p = alt.Chart(prov_df).encode(
-            y=alt.Y("Provincia:N", sort="-x", title=None,
-                    axis=alt.Axis(labelColor=TINTA, labelFont="Geist",
-                                  labelFontSize=12, domain=False, ticks=False,
-                                  labelPadding=10, labelLimit=200,
-                                  minExtent=120)),
-            x=alt.X("alto:Q", title="zonas en riesgo alto este mes",
-                    axis=alt.Axis(grid=True)))
-        g = base_p.mark_bar(height=20, cornerRadiusEnd=1).encode(
-            color=alt.condition(sel_prov, alt.value(FUEGO), alt.value("#7A3A22")),
-            tooltip=[alt.Tooltip("Provincia:N"),
-                     alt.Tooltip("alto:Q", title="Zonas en riesgo alto"),
-                     alt.Tooltip("pct_alto:Q", title="% del territorio",
-                                 format=".1%"),
-                     alt.Tooltip("ultimo:Q", title="Zonas-mes con foco, últimos 12 meses"),
-                     alt.Tooltip("prom:Q", title="Promedio anual 2012-25",
-                                 format=".0f")]
-        ).add_params(sel_prov)
-        txt = base_p.mark_text(align="left", dx=6, font="Geist Mono",
-                               fontSize=11, color=SUAVE).encode(text="alto:Q")
-        st.altair_chart(tema_altair((g + txt).properties(height=230)),
-                        width="stretch")
-    with p2:
-        filas_html = "".join(
-            f"<div class='fila'><div><span class='donde'>{r.Provincia}</span>"
-            f"<div class='cuando'>{num(r.ultimo)} zonas-mes con foco en 12 meses "
-            f"· promedio {num(r.prom)}</div></div>"
-            f"<div class='der' style='color:{ROJO if r.cambio > 0.1 else (VERDE if r.cambio < -0.1 else SUAVE)}'>"
-            f"{'+' if r.cambio > 0 else ''}{num(r.cambio * 100)} %</div></div>"
-            for r in prov_df.itertuples())
-        st.markdown(f"<div class='panel'><div class='rotulo'>Último año contra el "
-                    f"promedio</div><div style='margin-top:.3rem'>{filas_html}</div>"
-                    f"<p class='nota' style='margin:.5rem 0 0'>{serie.clave.iloc[-12]} "
-                    f"a {serie.clave.iloc[-1]}. Desde agosto de 2026 los datos son de "
-                    f"tiempo casi real y pueden contar de menos.</p></div>", unsafe_allow_html=True)
+            f"Riesgo de este mes y fuego del último año contra el promedio. Ojo con "
+            f"los {t('nrt', 'datos de 2026')}.")
+    for fila in range(0, len(PROV), 3):
+        cols = st.columns(3, gap="small")
+        for col, (k, r) in zip(cols, list(PROV.iloc[fila:fila + 3].iterrows())):
+            with col, st.container(key=f"pv_{k}"):
+                st.markdown(tarjeta_provincia(r, k == 0), unsafe_allow_html=True)
+                st.button(f"Ver {r.prov} en el mapa", key=f"btn_pv_{k}",
+                          on_click=ir_a_provincia, args=(r.prov,))
 
 # ------------------------------------------------------------------ lo que mira
 with st.container(key="pag_mira"):
@@ -2216,6 +2284,7 @@ componentes.html("""
   const P = window.parent, D = P.document;
   const SECS = %s;
   const GLOS = %s;
+  const IR_A = %s;
   let riel = D.getElementById("riel");
   if (!riel) { riel = D.createElement("nav"); riel.id = "riel"; D.body.appendChild(riel); }
   const presentes = SECS.filter(([id]) => D.getElementById(id));
@@ -2373,6 +2442,11 @@ componentes.html("""
   if (P.__rielMover) D.removeEventListener("scroll", P.__rielMover, true);
   P.__rielMover = alMover;
   D.addEventListener("scroll", alMover, true);
+  if (IR_A) setTimeout(() => {
+    const k = presentes.findIndex(([id]) => id === IR_A);
+    const sc = desplazable();
+    if (k >= 0) sc.scrollTo({top: Math.max(destino(sc, k), 0), behavior: "smooth"});
+  }, 350);
   P.__ultimoTop = desplazable().scrollTop;
   actualizar(); setTimeout(actualizar, 600);
 
@@ -2452,4 +2526,5 @@ componentes.html("""
 })();
 </script>
 """ % (json.dumps(SECCIONES, ensure_ascii=False),
-       json.dumps(GLOSARIO, ensure_ascii=False)), height=0)
+       json.dumps(GLOSARIO, ensure_ascii=False),
+       json.dumps(st.session_state.pop("ir_a", None))), height=0)
