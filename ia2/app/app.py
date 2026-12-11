@@ -652,8 +652,18 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
   flex-wrap: nowrap !important; gap: 3px !important; height: clamp(60px, 11vh, 110px) !important;
   align-items: stretch !important;
   border-bottom: 1px solid #2A2E35;}
-.st-key-barras_maq [role="radiogroup"]::before {content: ""; position: absolute; left: 0; right: 0;
+.st-key-barras_maq [role="radiogroup"]::before {content: ""; position: absolute; left: -4.2rem; right: 0;
   border-top: 1px dashed #5C626C; pointer-events: none; z-index: 2;}
+.st-key-barras_maq [role="radiogroup"]::after {position: absolute; left: -4.2rem; transform: translateY(50%);
+  background: #2A2E35; color: #ECEAE6; font: 500 .64rem 'Geist Mono', monospace;
+  padding: .16rem .4rem; border-radius: 4px; pointer-events: none; z-index: 3; white-space: nowrap;}
+.st-key-barras_maq label[data-testid="stRadioOption"]::before {position: absolute; left: 50%;
+  transform: translateX(-50%); font: 600 .72rem 'Geist Mono', monospace; color: #FFB35C;
+  white-space: nowrap; z-index: 3; pointer-events: none;}
+.st-key-barras_maq {padding-left: 4.2rem; box-sizing: border-box;}
+.mq-tit {display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-top: .2rem;}
+.mq-tit b {font-size: .86rem; font-weight: 600; color: var(--tinta);}
+.mq-tit span {font: 400 .68rem 'Geist Mono', monospace; color: var(--tenue);}
 .st-key-barras_maq [role="radiogroup"] > div {flex: 1 1 0 !important; min-width: 0; height: 100% !important;
   margin: 0 !important; padding: 0 !important;}
 .st-key-barras_maq label[data-testid="stRadioOption"] {position: relative; height: 100% !important;
@@ -664,9 +674,11 @@ div[class*="st-key-pv_"]:hover .pv-ir {opacity: 1;}
   transition: background .15s;}
 .st-key-barras_maq label[data-testid="stRadioOption"]:hover::after {background: #6B7280;}
 .st-key-barras_maq [role="radiogroup"] > div:has(input:checked) label::after {background: #FF6B2C;}
-.mq-eje {position: relative; height: 1rem; margin-top: -.3rem;}
-.mq-eje span {position: absolute; font: 400 .64rem 'Geist Mono', monospace; color: var(--tenue);}
-.mq-eje em {display: none;}
+.mq-eje {display: flex; gap: 3px; margin: -.35rem 0 0 4.2rem;}
+.mq-eje span {flex: 1 1 0; min-width: 0; text-align: center; font: 400 .62rem 'Geist Mono', monospace;
+  color: var(--tenue); padding: .1rem 0; border-radius: 999px;}
+.mq-eje span.ene {color: var(--suave); font-weight: 600;}
+.mq-eje span.act {background: rgba(255,107,44,.2); color: #FFB35C;}
 
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
@@ -2193,20 +2205,31 @@ def pagina_maquina() -> None:
   </div>
   <div class="mq-prom">promedio de los 35 meses: <b>{pct(prom, 0)}</b></div>
 </div>""", unsafe_allow_html=True)
-    # Código de barras clicable: cada barra es un mes; la altura, su acierto.
+    # Barras clicables: cada barra es un mes de prueba; su alto, el % de zonas
+    # con fuego que estaban marcadas. Valor del mes elegido arriba, promedio
+    # con su etiqueta y los meses abajo.
     alturas = "".join(
         f".st-key-barras_maq [role=radiogroup] > div:nth-child({k + 1}) label::after"
-        f"{{height:{max(a, .03) * 100:.0f}%}}" for k, a in enumerate(res.acierto))
+        f"{{height:{max(a, .03) * 100:.0f}%}}"
+        f".st-key-barras_maq [role=radiogroup] > div:nth-child({k + 1}):has(input:checked) label::before"
+        f"{{content:'{num(a * 100)} %';bottom:calc({max(a, .03) * 100:.0f}% + 4px)}}"
+        for k, a in enumerate(res.acierto))
     st.markdown(f"<style>{alturas} .st-key-barras_maq [role=radiogroup]::before"
-                f"{{bottom:{prom * 100:.0f}%}}</style>", unsafe_allow_html=True)
+                f"{{bottom:{prom * 100:.0f}%}} .st-key-barras_maq [role=radiogroup]::after"
+                f"{{content:'prom {num(prom * 100)} %';bottom:{prom * 100:.0f}%}}</style>"
+                f"<div class='mq-tit'><b>Zonas con fuego anticipadas, mes a mes</b>"
+                f"<span>cada barra es un mes de prueba · tocá una para verla en el mapa</span></div>",
+                unsafe_allow_html=True)
     with st.container(key="barras_maq"):
         st.radio("Mes de prueba", list(range(len(pm))), index=int(res.zonas.idxmax()),
                  key="mes_maq", horizontal=True, label_visibility="collapsed",
                  format_func=lambda k: f"{MES_CORTO[int(pm[k][5:]) - 1]} {pm[k][2:4]}")
-    anios = "".join(f"<span style='left:{k / len(pm) * 100:.2f}%'>{m[:4]}</span>"
-                    for k, m in enumerate(pm) if m.endswith("-01"))
-    st.markdown(f"<div class='mq-eje'>{anios}<em style='bottom:0'>prom {pct(prom, 0)}</em></div>",
-                unsafe_allow_html=True)
+    sel_i = st.session_state.get("mes_maq", int(res.zonas.idxmax()))
+    meses_eje = "".join(
+        f"<span class='{'act' if k == sel_i else ''}{' ene' if m.endswith('-01') else ''}'>"
+        + (f"{m[2:4]}" if m.endswith("-01") else MES_CORTO[int(m[5:]) - 1][0])
+        + "</span>" for k, m in enumerate(pm))
+    st.markdown(f"<div class='mq-eje'>{meses_eje}</div>", unsafe_allow_html=True)
 
 
 with st.container(key="pag_maquina"):
