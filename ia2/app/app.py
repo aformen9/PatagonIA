@@ -505,6 +505,47 @@ div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdownContainer"
 .st-key-juego button[aria-pressed="true"] {background: rgba(255,107,44,.16) !important;
   border-color: #FF6B2C !important; color: #FFB35C !important;}
 
+/* 05 serie: barras finas con bandas de período */
+.st-key-card_g_serie {height: clamp(230px, calc(100vh - 21.5rem), 560px) !important;}
+.sr {display: flex; flex-direction: column; height: 100%; gap: .35rem;}
+.sr-bandas {position: relative; height: 1.9rem; flex: none;}
+.sr-bandas .bd {position: absolute; top: 0; bottom: 0; padding: .2rem .5rem; box-sizing: border-box;
+  border-left: 2px solid; display: flex; flex-direction: column; justify-content: center;
+  overflow: hidden; white-space: nowrap;}
+.sr-bandas .bd b {font: 600 .7rem 'Geist', sans-serif; color: var(--tinta); text-overflow: ellipsis;
+  overflow: hidden;}
+.sr-bandas .bd span {font: 400 .62rem 'Geist Mono', monospace; color: var(--tenue);}
+.bd.ent {border-color: #3E434C;} .bd.val {border-color: #FFB35C;} .bd.pru {border-color: #FF6B2C;}
+.sr-area {position: relative; flex: 1 1 0; min-height: 0; border-bottom: 1px solid #2A2E35;}
+.sr-area .fd {position: absolute; top: 0; bottom: 0;}
+.fd.val {background: rgba(255,179,92,.05);} .fd.pru {background: rgba(255,107,44,.07);}
+.sr-barras {position: absolute; inset: 1.4rem 0 0 0; display: flex; align-items: flex-end; gap: 1px;}
+.sr-barras i {flex: 1; border-radius: 2px 2px 0 0; position: relative; min-width: 1px;}
+.sr-barras i.ent {background: #3E434C;} .sr-barras i.val {background: #FFB35C;}
+.sr-barras i.pru {background: #FF6B2C;}
+.sr-barras i:hover {filter: brightness(1.35);}
+.sr-barras i.pin {background: #ECEAE6;}
+.sr-barras i.pin::after {content: ""; position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+  width: 10px; height: 10px; border-radius: 50%; background: #ECEAE6; border: 2px solid #121418;}
+.sr-barras i em {position: absolute; bottom: calc(100% + 9px); left: 50%; transform: translateX(-50%);
+  font: 600 .7rem 'Geist Mono', monospace; font-style: normal; color: #ECEAE6; white-space: nowrap;}
+.sr-eje {position: relative; height: 1rem; flex: none;}
+.sr-eje span {position: absolute; transform: translateX(-2px); font: 400 .64rem 'Geist Mono', monospace;
+  color: var(--tenue);}
+.pks {display: grid; grid-template-columns: 10fr 2fr 3fr; gap: .6rem;}
+.pks {grid-template-columns: repeat(3, 1fr);}
+.pk {background: var(--panel); border: 1px solid var(--linea); border-radius: 14px;
+  padding: .7rem .9rem;}
+.pk-et {font: 500 .66rem 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--suave); display: flex; align-items: center; gap: .45rem;}
+.pk-et i {width: 8px; height: 8px; border-radius: 2px;}
+.pk.ent .pk-et i {background: #3E434C;} .pk.val .pk-et i {background: #FFB35C;}
+.pk.pru .pk-et i {background: #FF6B2C;}
+.pk-datos {display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-top: .45rem;}
+.pk-datos b {display: block; font: 600 1.05rem 'Geist Mono', monospace; color: var(--tinta);
+  letter-spacing: -.02em;}
+.pk-datos span {font-size: .68rem; color: var(--tenue);}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1238,6 +1279,17 @@ dominado por esos pocos incendios grandes.</p>
 zonas-mes con al menos un foco: {pct(met.get('tasa_pos', 0), 2)}</div>
 <p>Por eso se evalúa con PR-AUC y recall: lo que importa es ordenar bien las
 zonas y no perderse las que van a tener fuego.</p>"""),
+    "division": ("División temporal", f"""
+<p>Los datos se parten <b>por años</b>, en orden, nunca al azar:</p>
+<div class="ft-dato">entrenamiento 2012-2021 → la red aprende sus pesos<br>
+validación 2022-2023 → se elige arquitectura, épocas y umbral<br>
+prueba 2024-2026 → se mide una sola vez, al final</div>
+<p>El fuego de un mes se parece mucho al del mes anterior y al de las zonas
+vecinas. Si se mezclaran meses al azar, el modelo vería en entrenamiento meses
+"pegados" a los de prueba y la métrica saldría inflada. Partiendo por años, la
+prueba simula el uso real: pronosticar un futuro que nunca vio.</p>
+<p>Además se hizo una <b>validación espacial</b>: se entrenó sin cinco bloques del
+mapa y se midió ahí (página Cómo funciona).</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -1651,26 +1703,67 @@ with st.container(key="pag_cuando"):
     pagina_cuando()
 
 # ------------------------------------------------------------------ serie
+PERIODOS = [("Entrenamiento", "ent", 2012, 2021), ("Validación", "val", 2022, 2023),
+            ("Prueba", "pru", 2024, 2026)]
+
+
+def serie_html() -> str:
+    """Serie mensual 2012-2026 como barras finas, con los períodos de la
+    división temporal como bandas y el mes de más fuego marcado con un pin."""
+    n = len(serie)
+    tope = float(serie.zonas.max()) * 1.18
+    i_max = int(serie.zonas.idxmax())
+    clase = {nom: c for nom, c, *_ in PERIODOS}
+    barras = "".join(
+        f"<i class='{clase[r.periodo]}{' pin' if k == i_max else ''}' "
+        f"style='height:{max(r.zonas / tope * 100, .8):.1f}%' "
+        f"title='{MES_CORTO[r.m - 1]} {r.anio} · {num(r.zonas)} zonas con foco · "
+        f"{num(r.focos)} detecciones · {r.periodo.lower()}'>"
+        + (f"<em>{MES_CORTO[r.m - 1]} {r.anio} · {num(r.zonas)}</em>" if k == i_max else "")
+        + "</i>" for k, r in enumerate(serie.itertuples()))
+    bandas, fondo = "", ""
+    for nom, c, a, b in PERIODOS:
+        sel = serie[(serie.anio >= a) & (serie.anio <= b)]
+        if not len(sel):
+            continue
+        izq, ancho = sel.index.min() / n * 100, len(sel) / n * 100
+        bandas += (f"<div class='bd {c}' style='left:{izq:.2f}%;width:{ancho:.2f}%'>"
+                   f"<b>{nom}</b><span>{a}–{str(sel.anio.max())[2:]}</span></div>")
+        fondo += f"<div class='fd {c}' style='left:{izq:.2f}%;width:{ancho:.2f}%'></div>"
+    anios = "".join(
+        f"<span style='left:{k / n * 100:.2f}%'>{r.anio}</span>"
+        for k, r in enumerate(serie.itertuples()) if r.m == 1 and r.anio % 2 == 0)
+    return (f"<div class='sr'><div class='sr-bandas'>{bandas}</div>"
+            f"<div class='sr-area'>{fondo}<div class='sr-barras'>{barras}</div></div>"
+            f"<div class='sr-eje'>{anios}</div></div>")
+
+
+def periodos_html() -> str:
+    """Un mini KPI por período: meses, zonas-mes con fuego y tasa de positivos."""
+    out = []
+    for nom, c, a, b in PERIODOS:
+        sel = serie[(serie.anio >= a) & (serie.anio <= b)]
+        if not len(sel):
+            continue
+        tasa = sel.zonas.sum() / (len(df) * len(sel))
+        out.append(
+            f"<div class='pk {c}'><div class='pk-et'><i></i>{nom} · {a}–{str(sel.anio.max())[2:]}</div>"
+            f"<div class='pk-datos'><div><b>{len(sel)}</b><span>meses</span></div>"
+            f"<div><b>{num(sel.zonas.sum())}</b><span>zonas-mes con fuego</span></div>"
+            f"<div><b>{pct(tasa, 2)}</b><span>{t('al-menos-uno', 'positivos')}</span></div></div></div>")
+    return f"<div class='pks'>{''.join(out)}</div>"
+
+
 with st.container(key="pag_serie"):
     seccion("serie", "Quince años de focos, mes a mes",
-            "Arrastrá sobre el gráfico para acercar un período. El color indica "
-            "con qué años se entrenó, se eligió y se midió el modelo.")
-    zoom = alt.selection_interval(encodings=["x"], bind="scales")
-    colores_periodo = alt.Scale(domain=["Entrenamiento", "Validación", "Prueba"],
-                                range=[NEUTRO_2, BRASA, FUEGO])
-    serie_g = alt.Chart(serie).mark_bar(width=3).encode(
-        x=alt.X("mes:T", title=None, axis=alt.Axis(format="%Y", tickCount=15,
-                                                   grid=False)),
-        y=alt.Y("zonas:Q", title="zonas con foco"),
-        color=alt.Color("periodo:N", scale=colores_periodo, title=None,
-                        legend=alt.Legend(orient="top", direction="horizontal",
-                                          offset=4)),
-        tooltip=[alt.Tooltip("clave:N", title="Mes"),
-                 alt.Tooltip("zonas:Q", title="Zonas con foco"),
-                 alt.Tooltip("focos:Q", title="Detecciones", format=",.0f"),
-                 alt.Tooltip("periodo:N", title="Período")]
-    ).add_params(zoom).properties(height=270)
-    st.altair_chart(tema_altair(serie_g), width="stretch")
+            f"Zonas con fuego en cada mes, y cómo se partió el tiempo para "
+            f"{t('division', 'entrenar y evaluar')} el modelo.")
+    with st.container(key="card_g_serie"):
+        st.markdown(cabecera("barras", "Zonas con fuego por mes", None,
+                             f"{len(serie)} meses · {serie.clave.iloc[0][:4]}–{serie.clave.iloc[-1][:4]}"),
+                    unsafe_allow_html=True)
+        st.markdown(serie_html(), unsafe_allow_html=True)
+    st.markdown(periodos_html(), unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ provincias
 with st.container(key="pag_provincias"):
