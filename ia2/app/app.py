@@ -768,6 +768,45 @@ div.st-key-pag_alertas {gap: 14px !important;}
 .hall.con {display: flex; align-items: center; border-color: rgba(255,107,44,.45);}
 .hall-c {font-size: clamp(.86rem, 2.2vh, 1rem); color: var(--tinta); line-height: 1.45;}
 
+/* 11 cómo funciona */
+.mpasos {display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .7rem 0 .8rem;}
+.mpasos > i {color: var(--tenue); font: 400 .85rem 'Geist Mono', monospace; font-style: normal;}
+.mp {display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .65rem .3rem .35rem;
+  border: 1px solid var(--linea2) !important; border-radius: 999px; font-size: .8rem; color: var(--tinta);}
+.mp .ico {width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,107,44,.12);}
+.mp .ico svg {width: 13px; height: 13px; fill: none; stroke: #FF6B2C; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;}
+.mp:hover, .mp.activo {border-color: #FF6B2C !important; color: #FFB35C;}
+.st-key-card_g_comp, .st-key-card_g_esp {height: clamp(260px, calc(100vh - 15rem), 470px) !important;}
+.hbs {position: relative; display: flex; flex-direction: column; justify-content: space-around;
+  height: 100%; padding-top: 1.4rem; box-sizing: border-box;}
+.hb {display: grid; grid-template-columns: 7.2rem 1fr 3.4rem; align-items: center; gap: 0;}
+.hb-n {font-size: .82rem; color: var(--suave);}
+.hb.act .hb-n {color: var(--tinta); font-weight: 600;}
+.hb-b {height: clamp(10px, 2.4vh, 18px); background: rgba(255,255,255,.04); border-radius: 5px; overflow: hidden;}
+.hb-b i {display: block; height: 100%; background: #3E434C; border-radius: 5px;}
+.hb.act .hb-b i {background: #FF6B2C;}
+.hb b {font: 600 .8rem 'Geist Mono', monospace; color: var(--suave); text-align: right;}
+.hb.act b {color: #FFB35C;}
+.hb-azar {position: absolute; top: 0; bottom: 0; border-left: 1px dashed #5C626C; z-index: 1;
+  pointer-events: none;}
+.hb-azar span {position: absolute; top: 0; left: 4px; background: #2A2E35; color: #ECEAE6;
+  font: 500 .62rem 'Geist Mono', monospace; padding: .12rem .4rem; border-radius: 4px; white-space: nowrap;}
+.esp {display: grid; grid-template-columns: auto 1fr; gap: 1rem; height: 100%; align-items: center;}
+.esp img {height: clamp(150px, calc(100vh - 22rem), 340px); image-rendering: pixelated; border-radius: 8px;}
+.esp-t {display: flex; flex-direction: column; gap: .15rem;}
+.eg {display: grid; grid-template-columns: 1fr 4rem 3.6rem 3.6rem; align-items: center;
+  padding: .32rem 0; border-bottom: 1px solid var(--linea); font-size: .8rem; color: var(--suave);}
+.eg-cab span {font: 400 .62rem 'Geist Mono', monospace; color: var(--tenue); text-transform: uppercase;
+  letter-spacing: .06em;}
+.eg-n {display: flex; align-items: center; gap: .45rem; color: var(--tinta);}
+.eg-n i {width: 9px; height: 9px; border-radius: 2px;}
+.eg b {font: 600 .8rem 'Geist Mono', monospace; color: var(--tinta);}
+.eg .ok {color: #5BC49A; font-weight: 700;} .eg .no {color: #F04438; font-weight: 700;}
+.esp-res {font-size: .8rem; color: var(--suave); margin-top: .6rem; line-height: 1.45;}
+.esp-res b {color: var(--tinta);}
+
 /* gráfico de barras en HTML (estilo de la referencia) */
 .gb {display: flex; flex-direction: column; height: 100%; min-height: 120px; gap: .45rem;}
 .gb.anio {height: clamp(100px, 15vh, 150px); min-height: 0; padding-top: .9rem;}
@@ -1670,6 +1709,55 @@ andino arde con más dificultad, pero con eventos grandes y persistentes.</p>
 clustering (que nunca ve el objetivo) · clasificación supervisada</div>
 <p>IA 2 lo retoma: la estacionalidad y la historia de cada lugar
 (climatología) son parte central de lo que mira la red.</p>"""),
+    "satelite": ("Detecciones satelitales", f"""
+<p>Los datos vienen de <b>NASA FIRMS</b>: focos de calor que detecta el sensor
+<b>VIIRS</b> (satélites S-NPP y NOAA-20), con píxeles de 375 m y varias pasadas
+por día.</p>
+<div class="ft-dato">{num(serie.focos.sum())} detecciones 2012-2026 en zonas analizadas<br>
+sin flaring de Vaca Muerta ni fuentes de calor fijas (volcanes, industrias)</div>
+<p>Una detección no es un incendio confirmado: incluye quemas agrícolas, y se
+pierden focos bajo nubes o humo.</p>"""),
+    "cnn": ("La red convolucional", f"""
+<p>Una red <b>chica a propósito</b>: con unos mil positivos por año de
+entrenamiento, una red grande sobreajusta.</p>
+<div class="ft-dato">recuadro 15×15×3 → conv 16 → conv 16 → reducción (7×7)<br>
+→ conv 32 → reducción (3×3) → conv 64 → promedio global<br>
++ valores de la zona central + mes (seno y coseno)<br>
+→ densa 32 → sigmoide · {num(meta['metricas'].get('parametros', 0))} parámetros</div>
+<p>Además del promedio de todo el recuadro, la red recibe directamente los
+valores de la zona central: el centro importa más que el resto. Se entrenó con 3
+semillas y se usa el ensamble; para la app se exporta a TensorFlow Lite.</p>"""),
+    "submuestreo": ("Probabilidad corregida", """
+<p>Solo el 0,5 % de las zonas-mes tiene fuego. Para entrenar, la red ve
+<b>todos los positivos y solo el 8 % de los negativos</b> en cada época; si no,
+aprendería a decir siempre "no".</p>
+<p>Eso infla lo que devuelve, así que se corrige para volver a la escala real:</p>
+<div class="ft-dato">p real = q · p / (q · p + 1 − p),  con q = 0,08</div>
+<p>Con la probabilidad corregida, la suma sobre todas las zonas da cuántas
+zonas se espera que tengan fuego, y se compara bien con la historia.</p>"""),
+    "persistencia": ("Persistencia", """
+<p>La línea de base más simple: <b>si hubo foco el mes pasado, va a haber este
+mes</b>. Sirve para saber cuánto agrega un modelo sobre "lo de siempre".</p>"""),
+    "climatologia": ("Climatología", """
+<p>Línea de base histórica: la probabilidad de foco de cada zona es la
+<b>frecuencia con que tuvo fuego en ese mes del año</b>, contada en 2012-2021. Es
+difícil de superar porque el fuego es muy estacional; la CNN la usa como una de
+sus tres capas.</p>"""),
+    "xgboost": ("XGBoost", """
+<p>El modelo de IA 1, adaptado: árboles de decisión potenciados sobre
+<b>atributos tabulares del vecindario</b> de cada zona (focos recientes en anillos
+alrededor, climatología, mes). Es el rival más fuerte: la CNN le gana por poco en
+prueba (0,154 contra 0,149) y en 4 de 5 grupos espaciales.</p>"""),
+    "espacial": ("Validación espacial", """
+<p>La prueba 2024-2026 mide si el modelo funciona en el <b>futuro</b>. La
+validación espacial mide si funciona en <b>lugares que no vio</b>.</p>
+<p>El mapa se divide en bloques de 2° × 2° y los bloques se reparten en <b>5
+grupos</b> de tamaño parecido (los colores del mini mapa). Cinco veces, se
+entrena sin un grupo y se mide en él.</p>
+<div class="ft-dato">la CNN le gana a la climatología en los 5 grupos<br>
+y al XGBoost en 4 de 5</div>
+<p>Como la red aprende patrones locales del fuego (no "este lugar se quema"),
+funciona también donde no entrenó.</p>"""),
     "cubo": ("El cubo de datos de IA 2", f"""
 <p>IA 1 trabajaba con hexágonos fijos y el total de 2012-2023. IA 2 rearma los
 datos como un <b>cubo</b>: una grilla regular de <b>{num(len(df))} zonas</b> de
@@ -2553,87 +2641,94 @@ with st.container(key="pag_proyecto"):
 </div>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ modelo
+ICONO.update({
+    "satelite": '<path d="M5 19l4-4"/><rect x="9" y="5" width="6" height="6" rx="1" transform="rotate(45 12 8)"/><path d="M3 14a7 7 0 0 0 7 7"/>',
+    "grilla": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 16h16M10 4v16M16 4v16"/>',
+    "recorte": '<path d="M7 3v4H3M17 3v4h4M7 21v-4H3M17 21v-4h4"/><rect x="9" y="9" width="6" height="6"/>',
+    "red": '<circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="12" r="2"/><path d="M8 7.5l8 4M8 16.5l8-4"/>',
+    "porcentaje": '<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>',
+})
+
+
+@st.cache_data
+def grupos_espaciales(mascara: np.ndarray) -> np.ndarray:
+    """Mismo reparto que patagonia.bloques_espaciales: bloques de 2° x 2°
+    asignados a 5 grupos (folds) equilibrados, con semilla 42."""
+    alto, ancho = mascara.shape
+    k = round(2.0 / RES)
+    bf, bc = np.arange(alto) // k, np.arange(ancho) // k
+    ids = bf[:, None] * (bc.max() + 1) + bc[None, :]
+    tam = np.bincount(ids[mascara], minlength=ids.max() + 1)
+    rng = np.random.default_rng(42)
+    orden = sorted(np.nonzero(tam)[0], key=lambda b: (-tam[b], rng.random()))
+    carga, asig = np.zeros(5), np.full(ids.max() + 1, -1)
+    for b in orden:
+        g = int(np.argmin(carga)); asig[b] = g; carga[g] += tam[b]
+    return asig[ids]
+
+
+COLOR_GRUPO = [(255, 107, 44), (255, 179, 92), (236, 234, 230), (146, 152, 162), (91, 196, 154)]
+
+
+def comparacion_html() -> str:
+    """PR-AUC en prueba de cada modelo: barras horizontales, la CNN resaltada
+    y el azar como línea punteada."""
+    ruta = AQUI / "modelo" / "comparacion.json"
+    c = {k.replace(" sin clima", ""): v["pr_auc"] for k, v in json.loads(ruta.read_text()).items()}
+    orden = sorted(c.items(), key=lambda kv: -kv[1])
+    tope = max(c.values()) * 1.12
+    azar = met.get("tasa_pos", 0)
+    claves = {"Persistencia": "persistencia", "Climatología": "climatologia", "XGBoost": "xgboost",
+              "CNN": "cnn"}
+    filas = "".join(
+        f"<div class='hb{' act' if n == meta['modelo'] else ''}'>"
+        f"<span class='hb-n'>{t(claves[n], n) if n in claves else n}</span>"
+        f"<div class='hb-b'><i style='width:{v / tope * 100:.1f}%'></i></div>"
+        f"<b>{num(v, 3)}</b></div>" for n, v in orden)
+    return (f"<div class='hbs'><div class='hb-azar' style='left:calc(7.2rem + (100% - 10.6rem) * {azar / tope:.4f})'>"
+            f"<span>azar {num(azar, 3)}</span></div>{filas}</div>")
+
+
+def espacial_html() -> str:
+    """Validación espacial: por grupo, PR-AUC de la CNN y si le gana a cada rival."""
+    e = json.loads((DATOS / "espacial.json").read_text())
+    g = grupos_espaciales(H["etiqueta"])
+    rgba = np.zeros(g.shape + (4,), dtype=np.uint8)        # fuera de lo analizado: transparente
+    for k, col in enumerate(COLOR_GRUPO):
+        rgba[(g == k) & H["etiqueta"]] = col + (255,)
+    gana_c = sum(f["CNN"] > f["Climatología"] for f in e)
+    gana_x = sum(f["CNN"] > f["XGBoost"] for f in e)
+    marca = lambda ok: "<span class='ok'>✓</span>" if ok else "<span class='no'>✗</span>"
+    filas = "".join(
+        f"<div class='eg'><span class='eg-n'><i style='background:rgb{COLOR_GRUPO[f['fold']]}'></i>Grupo {f['fold'] + 1}</span>"
+        f"<b>{num(f['CNN'], 3)}</b>{marca(f['CNN'] > f['Climatología'])}{marca(f['CNN'] > f['XGBoost'])}</div>"
+        for f in e)
+    return (f"<div class='esp'><img src='{png_url(rgba, 2)}' alt='Grupos espaciales'>"
+            f"<div class='esp-t'><div class='eg eg-cab'><span>grupo</span><span>CNN</span>"
+            f"<span>vs. clim.</span><span>vs. XGB</span></div>{filas}"
+            f"<div class='esp-res'>Le gana a la climatología en <b>{gana_c} de {len(e)}</b> y al "
+            f"XGBoost en <b>{gana_x} de {len(e)}</b>.</div></div></div>")
+
+
 with st.container(key="pag_modelo"):
     seccion("modelo", "Cómo funciona",
-            "Qué datos usa, contra qué se comparó y si funciona en zonas que no "
-            "vio al entrenar.")
-    st.markdown("""
-<div class="flujo aparece">
-  <div class="paso"><span class="k">01 · DATOS</span><b>Satélite</b><span>Focos
-  VIIRS de NASA FIRMS, 2012-2026.</span></div>
-  <div class="paso"><span class="k">02 · GRILLA</span><b>Zonas de 0,1°</b><span>Se
-  cuentan por zona y por mes. Se descarta el flaring y las fuentes fijas.</span></div>
-  <div class="paso"><span class="k">03 · RECORTE</span><b>15 × 15 zonas</b><span>Para
-  cada zona, un recuadro alrededor: focos, tierra y climatología.</span></div>
-  <div class="paso"><span class="k">04 · MODELO</span><b>CNN</b><span>Cuatro
-  capas convolucionales aprenden patrones espaciales del fuego.</span></div>
-  <div class="paso"><span class="k">05 · SALIDA</span><b>Probabilidad</b><span>De
-  al menos un foco el mes siguiente, corregida por el submuestreo.</span></div>
-  <div class="paso"><span class="k">06 · USO</span><b>App y alertas</b><span>Mapa
-  mensual automático y bot que cruza focos nuevos con el riesgo.</span></div>
-</div>""", unsafe_allow_html=True)
-
-    v1, v2 = st.columns([1, 1.1], gap="large")
-    with v1:
-        comp = AQUI / "modelo" / "comparacion.json"
-        if comp.exists():
-            c = pd.DataFrame(json.loads(comp.read_text())).T
-            c.index = [i.replace(" sin clima", "") for i in c.index]
-            c = (c[["pr_auc"]].astype(float).sort_values("pr_auc", ascending=False)
-                 .reset_index().rename(columns={"index": "Modelo"}))
-            c["en_uso"] = c.Modelo == meta["modelo"]
-            c["texto"] = c.pr_auc.map(lambda v: num(v, 3))
-            base = alt.Chart(c).encode(
-                y=alt.Y("Modelo:N", sort=None, title=None,
-                        axis=alt.Axis(labelColor=TINTA, labelFont="Geist",
-                                      labelFontSize=12, domain=False, ticks=False,
-                                      labelPadding=10)),
-                x=alt.X("pr_auc:Q", title=None, axis=None,
-                        scale=alt.Scale(domain=[0, float(c.pr_auc.max()) * 1.2])))
-            barras = base.mark_bar(cornerRadiusEnd=1, height=18).encode(
-                color=alt.condition("datum.en_uso", alt.value(FUEGO),
-                                    alt.value(NEUTRO)))
-            textos = base.mark_text(align="left", dx=8, fontSize=11,
-                                    font="Geist Mono").encode(
-                text="texto:N", color=alt.condition("datum.en_uso",
-                                                    alt.value(FUEGO),
-                                                    alt.value(SUAVE)))
-            st.markdown("<p class='tit-graf'>Contra qué se comparó</p><p "
-                        "class='nota' style='margin:.2rem 0 .6rem'>PR-AUC en "
-                        "2024-2026, más es mejor. Redes: ensamble de 3 "
-                        "entrenamientos.</p>", unsafe_allow_html=True)
-            st.altair_chart(tema_altair((barras + textos).properties(height=200)),
-                            width="stretch")
-    with v2:
-        esp = DATOS / "espacial.json"
-        if esp.exists():
-            e = json.loads(esp.read_text())
-            largo = []
-            for fold in e:
-                for modelo in ("CNN", "CNN + LSTM", "XGBoost", "Climatología"):
-                    if modelo in fold:
-                        largo.append({"Bloque": f"Bloque {fold['fold'] + 1}",
-                                      "Modelo": modelo, "pr_auc": fold[modelo]})
-            if largo:
-                ed = pd.DataFrame(largo)
-                g = alt.Chart(ed).mark_line(point=alt.OverlayMarkDef(size=36),
-                                            strokeWidth=1.8).encode(
-                    x=alt.X("Bloque:N", title=None, axis=alt.Axis(labelAngle=0)),
-                    y=alt.Y("pr_auc:Q", title="PR-AUC"),
-                    color=alt.Color("Modelo:N", title=None, scale=alt.Scale(
-                        domain=["CNN", "CNN + LSTM", "XGBoost", "Climatología"],
-                        range=[FUEGO, BRASA, "#8A919C", "#454A53"]),
-                        legend=alt.Legend(orient="top")),
-                    tooltip=["Bloque", "Modelo",
-                             alt.Tooltip("pr_auc:Q", format=".3f")]
-                ).properties(height=200)
-                st.markdown("<p class='tit-graf'>¿Funciona en zonas que no vio?</p>"
-                            "<p class='nota' style='margin:.2rem 0 .6rem'>Se "
-                            "entrenó sin una parte del mapa y se midió ahí, cinco "
-                            "veces. La CNN le gana a la climatología en los 5 "
-                            "bloques y al XGBoost en 4.</p>",
-                            unsafe_allow_html=True)
-                st.altair_chart(tema_altair(g), width="stretch")
+            "De la detección satelital a la alerta, y cómo se comprobó que funciona.")
+    pasos = [("satelite", "Satélite", "satelite"), ("grilla", "Grilla mensual", "cubo"),
+             ("recorte", "Recuadro 15 × 15", "recuadro"), ("red", "CNN", "cnn"),
+             ("porcentaje", "Probabilidad", "submuestreo"), ("envio", "App y alertas", "bot")]
+    linea = "<i>→</i>".join(
+        f"<span class='mp termino' data-t='{cl}' tabindex='0'><span class='ico'><svg viewBox='0 0 24 24'>"
+        f"{ICONO[ic]}</svg></span>{ti}</span>" for ic, ti, cl in pasos)
+    st.markdown(f"<div class='mpasos'>{linea}</div>", unsafe_allow_html=True)
+    v1, v2 = st.columns(2, gap="small")
+    with v1, st.container(key="card_g_comp"):
+        st.markdown(cabecera("barras", "Contra qué se comparó", None, "PR-AUC en 2024-2026"),
+                    unsafe_allow_html=True)
+        st.markdown(comparacion_html(), unsafe_allow_html=True)
+    with v2, st.container(key="card_g_esp"):
+        st.markdown(cabecera("grilla", "¿Funciona en zonas que no vio?", "espacial",
+                             "validación espacial"), unsafe_allow_html=True)
+        st.markdown(espacial_html(), unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ límites
 with st.container(key="pag_limites"):
