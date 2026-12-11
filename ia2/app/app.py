@@ -64,6 +64,15 @@ VIVO, VERDE = "#4CC9F0", "#5BC49A"
 COLOR_NIVEL = {"Muy alto": BRASA, "Alto": FUEGO, "Moderado": "#C4341C",
                "Bajo": TENUE}
 RADIO_KM = 30
+# Páginas en orden: de acá salen el índice lateral y el número de cada rótulo.
+SECCIONES = [("inicio", "Inicio"), ("mapa", "Mapa de riesgo"),
+             ("tu-zona", "Tu localidad"), ("cuando", "Cuándo se quema"),
+             ("serie", "Quince años"), ("provincias", "Provincias"),
+             ("mira", "Lo que mira la red"), ("maquina", "Máquina del tiempo"),
+             ("alertas", "Alertas"), ("proyecto", "El proyecto"),
+             ("modelo", "Cómo funciona"), ("limites", "Límites y ficha")]
+NUMERO = {a: f"{k + 1:02d}" for k, (a, _) in enumerate(SECCIONES)}
+ROTULO = dict(SECCIONES)
 
 st.set_page_config(page_title="PatagonIA · riesgo de incendio",
                    page_icon="🔥", layout="wide",
@@ -323,10 +332,35 @@ code {font-family: var(--mono) !important; background: var(--panel2) !important;
 [data-testid="stMain"] {scroll-snap-type: y mandatory;}
 div[class*="st-key-pag_"] {min-height: 100vh; justify-content: center;
   scroll-snap-align: start; scroll-snap-stop: always;
-  padding: 2.6rem 0; box-sizing: border-box;}
+  padding: 1.3rem 0; box-sizing: border-box; gap: .8rem;}
 .sec {padding-top: 0;}
-div.st-key-pag_inicio .hero {padding-top: 3.4rem;}
-@media (max-width: 1000px), (max-height: 620px) {
+.sec h2 {font-size: clamp(1.3rem, min(2.4vw, 4.6vh), 2.1rem); margin: .5rem 0 .25rem;}
+.sec p.sub {margin-bottom: .2rem; font-size: .93rem;}
+div.st-key-pag_inicio .hero {padding: min(5vh, 2.6rem) 0 min(3vh, 1.6rem);}
+.hero h1 {font-size: clamp(1.6rem, min(3.7vw, 6.6vh), 3.25rem); margin: .6rem 0 .8rem;}
+.bajada {font-size: clamp(.9rem, 2.4vh, 1.04rem);}
+.cifra .n {font-size: clamp(1.4rem, 4.4vh, 2rem);}
+.cifra {padding-top: min(2vh, 1.1rem); padding-bottom: min(2vh, 1.15rem);}
+/* mapas: el alto sale de la ventana */
+.st-key-caja_mapa [data-testid="stElementContainer"],
+.st-key-caja_maquina [data-testid="stElementContainer"] {
+  height: auto !important; min-height: 0 !important; flex: 0 0 auto !important;}
+.st-key-caja_mapa [data-testid="stFullScreenFrame"],
+.st-key-caja_mapa [data-testid="stDeckGlJsonChart"],
+.st-key-caja_mapa [data-testid="stDeckGlJsonChart"] > div {
+  height: clamp(260px, calc(100vh - 11rem), 700px) !important;
+  min-height: 0 !important; max-height: none !important;}
+.st-key-caja_maquina [data-testid="stFullScreenFrame"],
+.st-key-caja_maquina [data-testid="stDeckGlJsonChart"],
+.st-key-caja_maquina [data-testid="stDeckGlJsonChart"] > div {
+  height: clamp(240px, calc(100vh - 17.5rem), 600px) !important;
+  min-height: 0 !important; max-height: none !important;}
+.zonas {max-height: clamp(110px, calc(100vh - 25.5rem), 560px) !important;}
+.pasos li {margin-bottom: .5rem;}
+.etapa li {margin-bottom: .1rem;}
+.etapas {padding-top: 1.3rem; gap: 1.4rem;}
+.fila {padding: .42rem 0;}
+@media (max-width: 1000px), (max-height: 540px) {
   [data-testid="stMain"] {scroll-snap-type: none;}
   div[class*="st-key-pag_"] {min-height: 0; padding: 0;}
   .sec {padding-top: 4rem;}
@@ -426,10 +460,10 @@ def chip(texto: str, color: str) -> str:
             f"border:1px solid {color}55'>{texto}</span>")
 
 
-def seccion(n: str, ancla: str, etiqueta: str, titulo: str, sub: str) -> None:
-    """Encabezado de sección: rótulo monoespaciado, título y bajada."""
+def seccion(ancla: str, titulo: str, sub: str) -> None:
+    """Encabezado de página: rótulo con el número del índice, título y bajada."""
     st.markdown(f"<div class='sec aparece'><div class='sec-et' id='{ancla}'>"
-                f"<b>{n}</b>{etiqueta}</div><h2>{titulo}</h2>"
+                f"<b>{NUMERO[ancla]}</b>{ROTULO[ancla]}</div><h2>{titulo}</h2>"
                 f"<p class='sub'>{sub}</p></div>", unsafe_allow_html=True)
 
 
@@ -693,7 +727,8 @@ with st.container(key="pag_inicio"):
     st.markdown(f"""
 <div class="hero" id="inicio">
   <div class="aparece">
-    <div class="ante">Pronóstico · {meta['mes_texto']} {meta['anio']}</div>
+    <div class="sec-et"><b>{NUMERO['inicio']}</b>{ROTULO['inicio']} · pronóstico de
+    {meta['mes_texto']} {meta['anio']}</div>
     <h1>Este {meta['mes_texto']}, el riesgo de incendio se concentra en
     {top3[0]}, {top3[1]} y {top3[2]}.</h1>
     <p class="bajada">Una red neuronal convolucional mira dónde hubo fuego el
@@ -738,8 +773,9 @@ with st.container(key="pag_inicio"):
 
 # ------------------------------------------------------------------ mapa
 with st.container(key="pag_mapa"):
-    st.markdown("<div style='height:2.2rem'></div><div id='mapa'></div>",
-                unsafe_allow_html=True)
+    seccion("mapa", "¿Dónde puede haber fuego este mes?",
+            "Probabilidad de al menos un foco en cada zona de ~11 km. Pasá el "
+            "mouse por el mapa para ver cada zona.")
     col_mapa, col_lado = st.columns([2.55, 1], gap="large")
     with col_lado:
         st.markdown(f"""<div class="leyenda"><div class="rotulo">Riesgo de foco este mes</div>
@@ -751,14 +787,10 @@ with st.container(key="pag_mapa"):
             f"Focos de las últimas 24 h ({num(len(focos))})" if hay_focos
             else "Focos de las últimas 24 h (sin datos)",
             value=hay_focos, disabled=not hay_focos)
-        provs = ["Todas las provincias"] + sorted(zonas.provincia.unique())
-        prov = st.selectbox("Zonas a vigilar", provs)
-        vista = zonas if prov == provs[0] else zonas[zonas.provincia == prov]
-        vista = vista.reset_index(drop=True)
+        vista = zonas
         opciones = ["Toda la Patagonia"] + [
-            f"{r.nombre} · {r.provincia}" for r in vista.itertuples()]
-        foco_sel = st.selectbox("Acercar el mapa a", opciones,
-                                key=f"acercar_{prov}")
+            f"{k + 1:02d} · {r.nombre}" for k, r in enumerate(vista.itertuples())]
+        foco_sel = st.selectbox("Acercar el mapa a", opciones)
         elegida = (vista.iloc[opciones.index(foco_sel) - 1]
                    if foco_sel != opciones[0] else None)
         tope = max(int(vista.celdas.max()) if len(vista) else 1, 1)
@@ -772,15 +804,9 @@ with st.container(key="pag_mapa"):
             f"<div class='val'>{num(r.celdas)}<small>máx {pct(r.maximo, 0)}"
             f"</small></div></div>"
             for k, r in enumerate(vista.head(25).itertuples()))
-        fuera = [corto(l) for l in vista.head(25).localidad[vista.head(25).excluida]]
-        nota_fuera = (f"<div class='nota' style='margin-top:.6rem'>{', '.join(fuera)} "
-                      f"{'queda' if len(fuera) == 1 else 'quedan'} dentro de la franja "
-                      f"gris, que no se analiza: por eso sus zonas se nombran por el "
-                      f"rumbo («Sur de…»).</div>" if fuera else "")
-        st.markdown(f"<div class='nota' style='margin-top:.2rem'>Zonas de ~11 km "
-                    f"en riesgo alto, agrupadas por la localidad más cercana. El "
-                    f"número coincide con el del mapa.</div>"
-                    f"<div class='zonas'>{filas_z}</div>{nota_fuera}",
+        st.markdown(f"<div class='rotulo' style='margin-top:.2rem'>Zonas a "
+                    f"vigilar · número del mapa</div>"
+                    f"<div class='zonas'>{filas_z}</div>",
                     unsafe_allow_html=True)
 
     with col_mapa:
@@ -841,21 +867,20 @@ with st.container(key="pag_mapa"):
         else:
             vista_mapa = pdk.ViewState(latitude=-46.8, longitude=-67.4, zoom=4.25,
                                        min_zoom=3.5, transition_duration=900)
-        st.pydeck_chart(pdk.Deck(layers=capas, map_style=MAPA_BASE,
-                                 initial_view_state=vista_mapa, tooltip=TOOLTIP),
-                        height=600, width="stretch")
-        st.markdown("<p class='nota' style='margin-top:.4rem'>Pasá el mouse por el "
-                    "mapa para ver el riesgo de cada zona. La franja gris del norte "
-                    "no se analiza: es el filtro del flaring petrolero de Vaca "
-                    "Muerta (las antorchas de gas se ven como focos), y deja afuera "
-                    "también al Alto Valle y al Valle Medio del río Negro."
-                    + (" Puntos celestes: focos detectados por el satélite en las "
-                       "últimas 24 h." if ver_focos and hay_focos else "")
+        with st.container(key="caja_mapa"):
+            st.pydeck_chart(pdk.Deck(layers=capas, map_style=MAPA_BASE,
+                                     initial_view_state=vista_mapa,
+                                     tooltip=TOOLTIP),
+                            height=600, width="stretch")
+        st.markdown("<p class='nota' style='margin:.35rem 0 0'>Franja gris: no se "
+                    "analiza (filtro del flaring de Vaca Muerta)."
+                    + (" Puntos celestes: focos de las últimas 24 h."
+                       if ver_focos and hay_focos else "")
                     + "</p>", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ tu zona
 with st.container(key="pag_zona"):
-    seccion("01", "tu-zona", "Tu localidad", "¿Cómo viene tu zona?",
+    seccion("tu-zona", "¿Cómo viene tu zona?",
             f"Elegí una localidad y mirá el riesgo a {RADIO_KM} km a la redonda, "
             "qué tan seguido hubo fuego ahí y en qué época del año.")
     nombres = sorted({n for n, *_ in LOCALIDADES})
@@ -926,7 +951,7 @@ with st.container(key="pag_zona"):
                 y=alt.Y("zonas:Q", title="zonas-mes con foco"),
                 tooltip=[alt.Tooltip("anio:O", title="Año"),
                          alt.Tooltip("zonas:Q", title="Zonas-mes con foco")]
-            ).properties(height=200)
+            ).properties(height=170)
             g2 = alt.Chart(por_mes).mark_bar(width=12, cornerRadiusTopLeft=1,
                                              cornerRadiusTopRight=1).encode(
                 x=alt.X("mes:N", sort=MES_CORTO, title=None,
@@ -937,7 +962,7 @@ with st.container(key="pag_zona"):
                 tooltip=[alt.Tooltip("mes:N", title="Mes"),
                          alt.Tooltip("zonas:Q", title="Zonas con foco (prom.)",
                                      format=".1f")]
-            ).properties(height=200)
+            ).properties(height=170)
             g1c, g2c = st.columns(2, gap="medium")
             g1c.markdown("<p class='tit-graf'>Por año</p>", unsafe_allow_html=True)
             g1c.altair_chart(tema_altair(g1), width="stretch")
@@ -951,7 +976,7 @@ with st.container(key="pag_zona"):
 
 # ------------------------------------------------------------------ cuándo
 with st.container(key="pag_cuando"):
-    seccion("02", "cuando", "Estacionalidad", "¿Cuándo se quema la Patagonia?",
+    seccion("cuando", "¿Cuándo se quema la Patagonia?",
             "Antes de mirar el gráfico: ¿en qué mes creés que el satélite detecta "
             "más focos?")
     respuesta = st.segmented_control("Tu respuesta", MES_CORTO,
@@ -971,7 +996,7 @@ with st.container(key="pag_cuando"):
                 x=alt.X("mes:N", sort=MES_CORTO, title=None,
                         axis=alt.Axis(labelAngle=0)),
                 y=alt.Y("alto:Q", title=None, axis=None))
-            st.altair_chart(tema_altair(g.properties(height=220)), width="stretch")
+            st.altair_chart(tema_altair(g.properties(height=210)), width="stretch")
         with c2:
             st.markdown("<div class='panel'><div class='rotulo'>Esperando tu "
                         "respuesta</div><p style='margin:.6rem 0 0'>Elegí un mes "
@@ -1000,7 +1025,7 @@ with st.container(key="pag_cuando"):
                                    ).encode(
                 y=alt.Y("zonas:Q", title="zonas con foco (línea)"))
             st.altair_chart(tema_altair((barras + linea).resolve_scale(
-                y="independent").properties(height=300)), width="stretch")
+                y="independent").properties(height=240)), width="stretch")
         with c2:
             st.markdown(f"""
 <div class="panel aparece">
@@ -1023,7 +1048,7 @@ with st.container(key="pag_cuando"):
 
 # ------------------------------------------------------------------ serie
 with st.container(key="pag_serie"):
-    seccion("02", "serie", "Estacionalidad", "Quince años de focos, mes a mes",
+    seccion("serie", "Quince años de focos, mes a mes",
             "Arrastrá sobre el gráfico para acercar un período. El color indica "
             "con qué años se entrenó, se eligió y se midió el modelo.")
     zoom = alt.selection_interval(encodings=["x"], bind="scales")
@@ -1040,12 +1065,12 @@ with st.container(key="pag_serie"):
                  alt.Tooltip("zonas:Q", title="Zonas con foco"),
                  alt.Tooltip("focos:Q", title="Detecciones", format=",.0f"),
                  alt.Tooltip("periodo:N", title="Período")]
-    ).add_params(zoom).properties(height=230)
+    ).add_params(zoom).properties(height=270)
     st.altair_chart(tema_altair(serie_g), width="stretch")
 
 # ------------------------------------------------------------------ provincias
 with st.container(key="pag_provincias"):
-    seccion("03", "provincias", "Provincias", "Provincia por provincia",
+    seccion("provincias", "Provincia por provincia",
             "Dónde está el riesgo de este mes y cuánto fuego hubo en el último "
             "año, comparado con el promedio anual 2012-2025.")
     pc = df.copy()
@@ -1092,7 +1117,7 @@ with st.container(key="pag_provincias"):
         ).add_params(sel_prov)
         txt = base_p.mark_text(align="left", dx=6, font="Geist Mono",
                                fontSize=11, color=SUAVE).encode(text="alto:Q")
-        st.altair_chart(tema_altair((g + txt).properties(height=270)),
+        st.altair_chart(tema_altair((g + txt).properties(height=230)),
                         width="stretch")
     with p2:
         filas_html = "".join(
@@ -1104,16 +1129,13 @@ with st.container(key="pag_provincias"):
             for r in prov_df.itertuples())
         st.markdown(f"<div class='panel'><div class='rotulo'>Último año contra el "
                     f"promedio</div><div style='margin-top:.3rem'>{filas_html}</div>"
-                    f"<p class='nota' style='margin:.7rem 0 0'>Últimos 12 meses: "
-                    f"{serie.clave.iloc[-12]} a {serie.clave.iloc[-1]}. Desde fines "
-                    f"de agosto de 2026 los focos salen de datos en tiempo casi real "
-                    f"(S-NPP y, desde noviembre, NOAA-20), que pueden contar menos "
-                    f"que la versión definitiva: parte de la baja puede ser de la "
-                    f"fuente.</p></div>", unsafe_allow_html=True)
+                    f"<p class='nota' style='margin:.5rem 0 0'>{serie.clave.iloc[-12]} "
+                    f"a {serie.clave.iloc[-1]}. Desde agosto de 2026 los datos son de "
+                    f"tiempo casi real y pueden contar de menos.</p></div>", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ lo que mira
 with st.container(key="pag_mira"):
-    seccion("04", "mira", "Entrada del modelo", "Lo que mira la red",
+    seccion("mira", "Lo que mira la red",
             "Para pronosticar el mes, la red recorre la historia reciente de focos "
             "alrededor de cada zona. Estos son los últimos seis meses observados y "
             "el pronóstico que salió de ellos.")
@@ -1137,7 +1159,7 @@ algunos lugares se queman todos los años en la misma época.</p>""",
 # ------------------------------------------------------------------ máquina
 with st.container(key="pag_maquina"):
     if PR is not None:
-        seccion("05", "maquina", "Validación en 2024-2026", "Máquina del tiempo",
+        seccion("maquina", "Máquina del tiempo",
                 "Movete por los 35 meses de prueba, que el modelo nunca vio al "
                 "entrenar. El color es lo que pronosticó; los puntos, dónde hubo "
                 "fuego de verdad.")
@@ -1185,7 +1207,8 @@ with st.container(key="pag_maquina"):
                           get_fill_color=[76, 201, 240, 230],
                           get_line_color=[11, 12, 14, 255], stroked=True,
                           line_width_min_pixels=1, pickable=True)]
-            st.pydeck_chart(pdk.Deck(
+            with st.container(key="caja_maquina"):
+              st.pydeck_chart(pdk.Deck(
                 layers=capas_t, map_style=MAPA_BASE,
                 initial_view_state=pdk.ViewState(latitude=-46.8, longitude=-67.4,
                                                  zoom=3.9),
@@ -1213,7 +1236,7 @@ with st.container(key="pag_maquina"):
                          alt.Tooltip("acierto:Q", title="Anticipadas",
                                      format=".0%"),
                          alt.Tooltip("zonas:Q", title="Zonas con fuego")]
-            ).properties(height=210)
+            ).properties(height=160)
             st.altair_chart(tema_altair(g), width="stretch")
             st.markdown(f"<p class='nota'>Promedio de los 35 meses, ponderado por "
                         f"zonas: <b>{pct((resumen.acierto * resumen.zonas).sum() / resumen.zonas.sum(), 0)}</b>."
@@ -1222,7 +1245,7 @@ with st.container(key="pag_maquina"):
 
 # ------------------------------------------------------------------ alertas
 with st.container(key="pag_alertas"):
-    seccion("06", "alertas", "En producción", "Alertas",
+    seccion("alertas", "Alertas",
             "Cada hora se cruzan los focos que detectan los satélites con el mapa "
             "de riesgo del mes. Si un foco cae donde el modelo esperaba fuego, es "
             "una alarma.")
@@ -1300,7 +1323,7 @@ repetir focos ya avisados. Además manda un resumen diario.</li>
 
 # ------------------------------------------------------------------ proyecto
 with st.container(key="pag_proyecto"):
-    seccion("07", "proyecto", "El proyecto", "De Minería de Datos a IA 2",
+    seccion("proyecto", "De Minería de Datos a IA 2",
             "PatagonIA empezó como un dataset para entender el fuego en la "
             "Patagonia. Este trabajo lo lleva de describir dónde se quema a "
             "pronosticar dónde y cuándo, y a avisar en el momento.")
@@ -1345,7 +1368,7 @@ with st.container(key="pag_proyecto"):
   </div>
 </div>
 """, unsafe_allow_html=True)
-    st.markdown("<p class='nota' style='margin-top:1.4rem;max-width:860px'>Las "
+    st.markdown("<p class='nota' style='margin-top:.6rem;max-width:860px'>Las "
                 "métricas no se comparan de forma directa: en IA 1 se clasificaba "
                 "un mapa fijo (14 % de positivos) y acá se pronostica cada mes, "
                 "donde solo el 0,5 % de las zonas tiene fuego. Por eso cada PR-AUC "
@@ -1369,7 +1392,7 @@ with st.container(key="pag_proyecto"):
 
 # ------------------------------------------------------------------ modelo
 with st.container(key="pag_modelo"):
-    seccion("08", "modelo", "Método", "Cómo funciona",
+    seccion("modelo", "Cómo funciona",
             "Qué datos usa, contra qué se comparó y si funciona en zonas que no "
             "vio al entrenar.")
     st.markdown("""
@@ -1417,7 +1440,7 @@ with st.container(key="pag_modelo"):
                         "class='nota' style='margin:.2rem 0 .6rem'>PR-AUC en "
                         "2024-2026, más es mejor. Redes: ensamble de 3 "
                         "entrenamientos.</p>", unsafe_allow_html=True)
-            st.altair_chart(tema_altair((barras + textos).properties(height=230)),
+            st.altair_chart(tema_altair((barras + textos).properties(height=200)),
                             width="stretch")
     with v2:
         esp = DATOS / "espacial.json"
@@ -1441,7 +1464,7 @@ with st.container(key="pag_modelo"):
                         legend=alt.Legend(orient="top")),
                     tooltip=["Bloque", "Modelo",
                              alt.Tooltip("pr_auc:Q", format=".3f")]
-                ).properties(height=230)
+                ).properties(height=200)
                 st.markdown("<p class='tit-graf'>¿Funciona en zonas que no vio?</p>"
                             "<p class='nota' style='margin:.2rem 0 .6rem'>Se "
                             "entrenó sin una parte del mapa y se midió ahí, cinco "
@@ -1452,7 +1475,7 @@ with st.container(key="pag_modelo"):
 
 # ------------------------------------------------------------------ límites
 with st.container(key="pag_limites"):
-    seccion("09", "limites", "Límites", "Qué no es y con qué está hecho",
+    seccion("limites", "Qué no es y con qué está hecho",
             "Lo que no hay que pedirle al modelo, y la ficha técnica.")
     n1, n2 = st.columns(2, gap="large")
     with n1:
@@ -1490,12 +1513,6 @@ Manejo del Fuego</b>. Ante un incendio, llamá al <b>911</b>.</p>
 # sección visible y la línea se llena con el avance. Streamlit no ejecuta
 # <script> en markdown, así que se inyecta desde un componente invisible
 # (mismo origen que la página) sobre el documento principal.
-SECCIONES = [("inicio", "Inicio"), ("mapa", "Mapa de riesgo"),
-             ("tu-zona", "Tu localidad"), ("cuando", "Cuándo se quema"),
-             ("serie", "Quince años"), ("provincias", "Provincias"),
-             ("mira", "Lo que mira la red"), ("maquina", "Máquina del tiempo"),
-             ("alertas", "Alertas"), ("proyecto", "El proyecto"),
-             ("modelo", "Cómo funciona"), ("limites", "Límites y ficha")]
 componentes.html("""
 <script>
 (() => {
@@ -1560,7 +1577,7 @@ componentes.html("""
     return dir > 0 ? caja.bottom > vista.bottom + 4 : caja.top < vista.top - 4;
   };
   // Mismo corte que el CSS: en pantallas chicas no hay páginas completas.
-  const sinPaginas = () => P.matchMedia("(max-width: 1000px), (max-height: 620px)").matches;
+  const sinPaginas = () => P.matchMedia("(max-width: 1000px), (max-height: 540px)").matches;
   const rueda = e => {
     if (sinPaginas()) return;
     if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 2) return;
