@@ -109,7 +109,7 @@ def por_region(cubo: P.Cubo, idx_t: np.ndarray, y: dict, pred: dict) -> str:
 
     El noreste (al norte de -41,5° y al este de -66°) es zona agrícola del
     valle del río Negro y el sur bonaerense: tiene el 7,5 % de las celdas pero
-    el 43 % de los focos, muchos de ellos probablemente quemas agrícolas.
+    el 38 % de los focos de test, muchos de ellos probablemente quemas agrícolas.
     Separarlo muestra si el modelo solo aprende esa zona o también la
     cordillera boscosa y la estepa.
     """

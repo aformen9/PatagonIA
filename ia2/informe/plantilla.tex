@@ -99,7 +99,7 @@ Construimos un modelo que, a partir de los últimos seis meses de focos de calor
 
 La arquitectura propuesta aplica la misma red convolucional a cada uno de los seis meses (\texttt{TimeDistributed}) y una LSTM recorre la secuencia; la comparamos con la misma CNN sin recurrencia y con una LSTM sin convolución. La evaluamos con una partición temporal (entrenamiento 2012--2021, validación 2022--2023, test enero de 2024 a noviembre de 2026) y con bloques espaciales que el modelo nunca vio, contra la persistencia, la climatología de cada celda y un XGBoost con las mismas variables.
 
-\textbf{Resultados principales.} (1) En casi tres años de test, la mejor red es la CNN que mira solo el último mes: PR-AUC de @@CNN_MEDIA@@ (media de 3 semillas) y @@CNN_ENS@@ promediando las 3, contra @@CNNLSTM_MEDIA@@ de la CNN + LSTM, @@XGB@@ del XGBoost, @@CLIM@@ de la climatología y @@AZAR@@ del azar: la red empata con el XGBoost dentro del ruido entre semillas, y la recurrencia no aporta. (2) @@RESUMEN_CLIMA@@ (3) El @@NE_FOCOS@@\,\% de los focos de test está en el noreste agrícola, que ocupa el @@NE_CELDAS@@\,\% de las celdas; @@RESUMEN_REGION@@ (4) Con el umbral elegido en validación detecta 7 de cada 10 focos del mes siguiente marcando alrededor del @@PCT_MARCADO@@\,\% de las celdas. (5) La CNN, elegida por validación, quedó publicada en una aplicación con el pronóstico de diciembre de 2026 y alertas por Telegram a partir de los focos en casi tiempo real de FIRMS.
+\textbf{Resultados principales.} (1) En casi tres años de test, la mejor red es la CNN que mira solo el último mes: PR-AUC de @@CNN_MEDIA@@ (media de 3 semillas) y @@CNN_ENS@@ promediando las 3, contra @@CNNLSTM_MEDIA@@ de la CNN + LSTM, @@XGB@@ del XGBoost, @@CLIM@@ de la climatología y @@AZAR@@ del azar: la red empata con el XGBoost (el intervalo de confianza de la diferencia incluye el cero), le gana con certeza a la climatología, y la recurrencia no aporta. (2) @@RESUMEN_CLIMA@@ (3) El @@NE_FOCOS@@\,\% de los focos de test está en el noreste agrícola, que ocupa el @@NE_CELDAS@@\,\% de las celdas; @@RESUMEN_REGION@@ (4) Con el umbral elegido en validación detecta 7 de cada 10 focos del mes siguiente marcando alrededor del @@PCT_MARCADO@@\,\% de las celdas. (5) La CNN, elegida por validación, quedó publicada en una aplicación con el pronóstico de diciembre de 2026 y alertas por Telegram a partir de los focos en casi tiempo real de FIRMS.
 
 % ======================================================
 \section{Introducción y objetivo}
@@ -208,8 +208,11 @@ Con el @@POS_TEST@@\,\% de positivos, la accuracy no sirve (predecir siempre "no
 \begin{itemize}
     \item \textbf{PR-AUC} (\textit{average precision}), la principal: resume la curva precisión--recall y su valor de azar es la tasa de positivos (@@AZAR_TXT@@), no 0,5.
     \item \textbf{Precisión y recall} con un umbral elegido en validación para detectar el 70\,\% de los focos, con el mismo criterio de dominio de IA~1: un incendio no anticipado cuesta más que una falsa alarma.
-    \item \textbf{Brier} (error cuadrático de la probabilidad), para la calibración: la app muestra probabilidades y tienen que significar lo que dicen.
+    \item \textbf{Brier} (error cuadrático de la probabilidad), para la calibración: la app muestra probabilidades y tienen que significar lo que dicen. Lo resumimos también como \textit{Brier skill score}, $\text{BSS} = 1 - \text{Brier}/\text{Brier}_{\text{ref}}$, donde la referencia es pronosticar siempre la tasa de positivos de validación: 0 es no mejorar a esa constante y un valor negativo es empeorarla.
+    \item \textbf{Recall en el $k$\,\% de mayor riesgo}: qué fracción de los focos cae en el 1, 5 o 10\,\% de las celdas que el modelo marca primero. Es la lectura operativa: cuánto se cubre si solo se pueden revisar unas pocas zonas.
 \end{itemize}
+
+Como el test es uno solo, además de varias semillas estimamos la incertidumbre con un \textit{bootstrap} por meses: se remuestrean con reposición los 35 meses de test (todas las celdas de un mes entran o salen juntas, porque los focos de un mismo mes están correlacionados) y se recalcula la PR-AUC 1.000 veces. Reportamos el intervalo del 95\,\% de cada modelo y, sobre todo, el de la \textbf{diferencia} entre dos modelos, que es lo que decide si uno le gana al otro o empatan.
 
 % ======================================================
 \section{Modelos}
@@ -251,7 +254,7 @@ Las tres variantes terminan igual: una densa de 32 neuronas con ReLU y regulariz
 
 Las redes son chicas a propósito: hay unos @@N_POS_TRAIN@@ positivos de entrenamiento, y en el TP de actores la CNN propia de 1,2 millones de parámetros entrenada desde cero no llegó a aprender emoción.
 
-\subsection{Entrenamiento}
+\subsection{Entrenamiento}\label{sec:entrenamiento}
 
 \begin{table}[H]
     \centering
@@ -289,6 +292,8 @@ La corrección viene de que, al descartar negativos, las chances que aprende la 
     \figura{curvas_pr.png}{0.65\textwidth}
     \caption{Curvas precisión--recall en test.}
 \end{figure}
+
+@@TEXTO_INCERTIDUMBRE@@
 
 \subsection{¿Ayuda el clima?}
 

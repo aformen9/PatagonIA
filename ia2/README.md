@@ -3,37 +3,60 @@
 **Pronóstico mensual de focos de incendio en la Patagonia argentina con redes convolucionales y recurrentes**
 Grupo 3 · Juan Cruz Chocobares, Agustín Formenti y Victoria Ortiz · UCA Rosario, 2026
 
-Continuación de PatagonIA (IA 1). Datos: enero de 2012 a noviembre de 2026;
-entrenamiento 2012-2021, validación 2022-2023, test 2024-2026. Pregunta: a partir de los últimos 6 meses de
-focos (y clima) alrededor de una zona, ¿qué probabilidad hay de que haya al
-menos un foco ahí el mes siguiente?
+| | |
+|---|---|
+| 📄 Informe | [`informe/informe_final_IA2_G3.pdf`](informe/informe_final_IA2_G3.pdf) |
+| 📓 Notebook (ejecutado) | [`PatagonIA_IA2_final.ipynb`](PatagonIA_IA2_final.ipynb) · [abrir en Colab](https://colab.research.google.com/github/aformen9/PatagonIA/blob/main/ia2/PatagonIA_IA2_final.ipynb) |
+| 🔥 App | [patagon-ia.streamlit.app](https://patagon-ia.streamlit.app/) |
 
-> **Dónde vive cada cosa.** Este trabajo forma parte del repo de PatagonIA
-> junto con Minería (`knime/`) e IA 1 (`notebooks/` + `app/`). La app pública
-> ([patagonia-ia.streamlit.app](https://patagonia-ia.streamlit.app), archivo
-> principal `ia2/app/app.py`), el bot de Telegram y la actualización mensual
-> del riesgo corren desde este repo, con los workflows
-> `.github/workflows/ia2-alertas.yml` e `ia2-riesgo-mensual.yml` de la raíz.
-> Los de `ia2/.github/workflows/` son la versión para un repo propio y acá no
-> se ejecutan.
+Continuación de PatagonIA (IA 1). Pregunta: a partir de los últimos 6 meses de
+focos (y clima) alrededor de una zona, ¿qué probabilidad hay de que haya al
+menos un foco ahí el mes siguiente? Datos: focos VIIRS de NASA FIRMS y clima
+de NASA POWER, enero de 2012 a noviembre de 2026, en una grilla de 0,1°.
+Partición temporal: entrenamiento 2012-2021, validación 2022-2023, test
+enero de 2024 a noviembre de 2026.
+
+## Resultados en una línea
+
+En test, la CNN que mira el último mes alcanza una PR-AUC de 0,154 (el azar
+vale 0,0053): le gana con certeza a la climatología de cada celda (0,098),
+empata con un XGBoost (0,149; el IC 95 % de la diferencia por *bootstrap* de
+meses incluye el cero) y supera a la CNN + LSTM, porque la recurrencia no
+aporta. Agregar clima no mejora el pronóstico de años nuevos. Detalle y
+discusión en el informe.
+
+## Dónde vive cada cosa
+
+Este trabajo forma parte del repo de PatagonIA junto con Minería (`knime/`) e
+IA 1 (`notebooks/` + `app/`). La app (archivo principal `ia2/app/app.py`), el
+bot de Telegram y la actualización mensual del riesgo corren desde este repo
+con los workflows de la raíz:
+
+| Workflow | Qué hace | Cuándo |
+|---|---|---|
+| `.github/workflows/ia2-alertas.yml` | Busca focos nuevos en FIRMS y manda alarmas por Telegram | Cada hora, y un resumen diario |
+| `.github/workflows/ia2-riesgo-mensual.yml` | Baja los focos del mes, pronostica el mes en curso y actualiza el mapa | El día 3 de cada mes |
 
 ## Cómo correrlo
 
-En Colab (recomendado, con GPU T4): abrir `PatagonIA_IA2_final.ipynb` y
-ejecutar todo. Localmente:
+En Colab (recomendado): abrir el notebook y ejecutar todo. Con
+`ENTRENAR = False` usa las redes ya entrenadas de `salida/` y no necesita GPU;
+con `True` reentrena todo (varias horas con GPU T4).
+
+Localmente (Python 3.11 a 3.13):
 
 ```bash
-pip install tensorflow scikit-learn xgboost xarray scipy matplotlib pandas
-unzip data/fire_archive_SV-C2_775078.zip -d data/
-python 01_firms_a_grilla.py          # 2012-2023 (archivo) + 2024-2026 (data/firms_2024_en_adelante.csv); ajustar RAW/SALIDA
-unzip data/power_crudo.zip -d data/power && unzip data/power_reciente.zip -d data/power
+pip install -r requirements.txt
+python 01_firms_a_grilla.py          # ajustar RAW, RAW_NUEVO y SALIDA al principio del script (el notebook ya lo hace)
 python 02c_clima_a_grilla.py data/power
 python 02b_mascara_argentina.py
 CLIMA=0 python 03_baselines.py       # también CLIMA=1 y CLIMA=anom
-SEMILLA=42 CLIMA=0 python 04_redes.py cnn_lstm   # cnn, lstm; CLIMA=0|crudo|anom
+SEMILLA=42 CLIMA=0 python 04_redes.py cnn   # cnn, cnn_lstm, lstm; CLIMA=0|crudo|anom; semillas 42, 7, 2026
 python 04b_espacial.py
 python 05_resultados.py
-python 06_exportar_app.py cnn_lstm_solo_fuego_s42
+python 05b_incertidumbre.py
+python 06_exportar_app.py cnn_solo_fuego_s42   # la CNN elegida en validación
+python informe/completar.py          # vuelca los números de salida/ en el informe
 pytest -q tests
 ```
 
@@ -52,11 +75,11 @@ pytest -q tests
 | `04_redes.py` | CNN, LSTM, CNN + LSTM (TimeDistributed) |
 | `04b_espacial.py` | Evaluación en bloques espaciales no vistos |
 | `05_resultados.py` | Tablas y figuras |
-| `06_exportar_app.py` | Mapa de riesgo y modelo TFLite para la app |
-| `app/` | App Streamlit, alertas por Telegram, actualización mensual |
-| `.github/workflows/alertas.yml` | Corre las alertas cada hora |
-| `tests/` | Tests de particiones, fuga y alertas |
-| `informe/` | Informe en LaTeX |
+| `05b_incertidumbre.py` | IC por *bootstrap* de meses, Brier skill score, XGBoost recalibrado y recall en el top-k % |
+| `06_exportar_app.py` | Verifica el modelo guardado, lo convierte a TFLite y genera el mapa de riesgo |
+| `app/` | App Streamlit, alertas por Telegram, actualización mensual, "por qué" de cada zona |
+| `tests/` | Tests de particiones, fuga, alertas y explicación |
+| `informe/` | Informe en LaTeX: `plantilla.tex` + `completar.py` → `informe_final_IA2_G3.tex` (ningún número se tipea a mano) |
 
 ## App y alertas
 
