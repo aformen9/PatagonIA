@@ -353,8 +353,12 @@ La corrección viene de que, al descartar negativos, las chances que aprende la 
 \begin{itemize}
     \item \textbf{Mapa de riesgo} (Streamlit): probabilidad de foco por celda para el mes pronosticado, celdas sobre el umbral y focos de las últimas 24~h.
     \item \textbf{Alertas} (\texttt{app/alertas.py}, cada hora con GitHub Actions): pide a FIRMS los focos VIIRS de NOAA-20 de las últimas 24~h (S-NPP dejó de publicar en noviembre de 2026), descarta flaring y focos fuera de la Argentina y clasifica cada foco nuevo: \textbf{alarma} si cae en una celda que el modelo marcó como de riesgo alto, \textbf{aviso} si no. Manda las alarmas por Telegram con la ubicación y el riesgo, y guarda los focos ya avisados para no repetirlos. Las claves (FIRMS, Telegram) van como \textit{secrets} del repositorio, nunca en el código.
-    \item \textbf{Actualización mensual} (\texttt{app/actualizar\_riesgo.py}): baja los 6 meses previos de FIRMS, los agrega al cubo y reutiliza el mismo preprocesamiento del entrenamiento para pronosticar el mes en curso.
+    \item \textbf{Actualización mensual} (\texttt{app/actualizar\_riesgo.py}): baja de FIRMS los meses que todavía no están en el cubo, los agrega y reutiliza el mismo preprocesamiento del entrenamiento para pronosticar el mes en curso.
+    \item \textbf{Por qué de cada zona} (\texttt{app/explicacion.py}): el riesgo se acompaña de una frase con las dos señales que recibe la red, calculadas sobre el mismo recuadro de $15\times15$ celdas: en cuántas zonas a menos de unos 80~km hubo focos el mes anterior, y cuántos años de 2012 a 2025 hubo fuego en ese mes en la zona o cerca. Por ejemplo: \textit{``El mes pasado hubo focos en 4 zonas a menos de 80~km; en diciembre hubo fuego acá 7 de 14 años''}. Describe los datos de entrada, no el interior de la red; en el pronóstico de diciembre cada señal se correlaciona con el logaritmo del riesgo en torno a 0,5. La frase aparece en el mapa, en la tarjeta de cada localidad y en las alarmas de Telegram.
+    \item \textbf{Qué hacer}: una página traduce el riesgo en acciones según el tipo de usuario (vecinos y turistas; municipios y Defensa Civil; brigadas, productores y guardaparques) y reúne los teléfonos de emergencia (911, 100, 103 y 107).
 \end{itemize}
+
+Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, un proyecto de estudiantes secundarios (Instituto Nuestra Señora de Fátima, CABA) que mide temperatura, humedad, gases y viento con sensores de bajo costo y avisa con umbrales fijos (la ``regla de los 30''). Los enfoques se complementan: FireNova mide lo que pasa en un punto, sin modelo ni validación con métricas; PatagonIA pronostica para toda la región a partir de 15 años de datos satelitales y está validado, pero no tiene datos propios del terreno. De FireNova adoptamos que el riesgo se entienda en una frase y que termine en una acción; no los umbrales fijos, porque 30~°C no significan lo mismo en Chubut que en Córdoba.
 
 "Tiempo real" acá es casi tiempo real: el satélite pasa pocas veces por día, el dato tarda horas en procesarse y las nubes o el humo pueden ocultar focos. Cada mensaje aclara que es un trabajo académico y que no reemplaza al Servicio Nacional de Manejo del Fuego.
 
@@ -388,6 +392,7 @@ La corrección viene de que, al descartar negativos, las chances que aprende la 
     \item Clima resumido por estación en lugar de mes a mes, para ver si el problema es el exceso de variables o la falta de años.
     \item Pronóstico estacional (2--3 meses adelante), que es el horizonte útil para planificar brigadas.
     \item \texttt{ConvLSTM2D}, que procesa espacio y tiempo a la vez en lugar de en dos etapas.
+    \item Datos del terreno: integrar sensores como los de FireNova \ref{ref:firenova} o estaciones de INTA y SMN para confirmar en el lugar lo que el modelo marca como riesgo alto, y usar focos confirmados como etiquetas más limpias que las detecciones satelitales.
 \end{itemize}
 
 % ======================================================
@@ -406,6 +411,7 @@ La corrección viene de que, al descartar negativos, las chances que aprende la 
     \item Chen, T. y Guestrin, C. (2016). XGBoost: A scalable tree boosting system. \textit{KDD}, 785--794.
     \item Chocobares, J. C., Formenti, A. y Ortiz, V. (2026). PatagonIA (IA y Aprendizaje Automático I). \url{https://github.com/aformen9/PatagonIA}
     \item Fornari, J. y Rial, A. (2026). Inteligencia Artificial y Aprendizaje Automático II, material de clase. UCA Rosario.
+    \item\label{ref:firenova} FireNova. Sistema de prevención temprana de incendios forestales, Instituto Técnico Nuestra Señora de Fátima (CABA). \url{https://inforfirenova-zayed.netlify.app/}
 \end{enumerate}
 
 \end{document}
