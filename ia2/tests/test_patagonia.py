@@ -122,3 +122,21 @@ def test_explicacion_por_que():
     assert "diciembre hubo fuego acá 7 de 14 años (cerca, 13)" in texto
     assert frase(-1, False, 0, 14, 1, 0) == ("En enero no hubo fuego en la zona "
                                              "ni cerca desde 2012")
+
+
+def test_seguimiento_mensual(tmp_path):
+    """El seguimiento mide bien un mes y no duplica meses al reescribir."""
+    import monitoreo as M
+    prob = np.array([0.9, 0.5, 0.02, 0.01, 0.001])
+    hubo = np.array([1, 0, 1, 0, 0])
+    r = M.evaluar_mes(prob, hubo, umbral=0.015, clim=np.full(5, 0.1))
+    assert r["positivos"] == 2 and r["celdas_alto"] == 3
+    assert r["recall"] == 1.0 and abs(r["precision"] - 2 / 3) < 1e-9
+    assert r["pr_auc_clim"] == pytest.approx(0.4)      # clim constante = azar
+    sin = M.evaluar_mes(prob, np.zeros(5), umbral=0.015)
+    assert np.isnan(sin["pr_auc"]) and np.isnan(sin["recall"])
+    ruta = tmp_path / "m.csv"
+    M.agregar([{"mes": "2027-01", "origen": "produccion", **r}], ruta)
+    df = M.agregar([{"mes": "2027-01", "origen": "produccion", **sin}], ruta)
+    assert len(df) == 1 and df.positivos.iloc[0] == 0
+    assert M.satelite("2026-10") == "S-NPP" and M.satelite("2027-01") == "NOAA-20"

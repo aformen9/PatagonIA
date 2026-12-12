@@ -1,0 +1,41 @@
+{
+  "ablacion": {
+    "completa": 0.1624862603335713,
+    "sin focos vecinos": 0.15657410559050158,
+    "sin climatología vecina": 0.15566740083981773,
+    "sin ninguna vecindad": 0.14457244963219812,
+    "sin foco de la celda": 0.13884521249813706,
+    "sin climatología de la celda": 0.11686624329401096,
+    "sin ningún foco": 0.12895433446103471,
+    "sin climatología": 0.0856178894219542
+  },
+  "zonas": [
+    {
+      "zona": "Noreste agrícola",
+      "fila": 28,
+      "col": 130,
+      "riesgo": 0.517457127571106,
+      "caida_max_pp": 0.49256086349487305,
+      "caida_total_pp": 0.6214022636413574,
+      "focos_en_recuadro": 4
+    },
+    {
+      "zona": "Cordillera (Chubut y Río Negro)",
+      "fila": 31,
+      "col": 46,
+      "riesgo": 0.4048645794391632,
+      "caida_max_pp": 4.045823097229004,
+      "caida_total_pp": 4.045823097229004,
+      "focos_en_recuadro": 1
+    },
+    {
+      "zona": "Estepa santacruceña",
+      "fila": 102,
+      "col": 67,
+      "riesgo": 0.17905430495738983,
+      "caida_max_pp": 8.878684043884277,
+      "caida_total_pp": 8.878684043884277,
+      "focos_en_recuadro": 1
+    }
+  ]
+}

@@ -14,6 +14,9 @@ todavía no están en el cubo histórico (salida/focos_mensuales.npz):
    años de train y climatología de train), así el modelo ve datos con la misma
    escala que cuando aprendió.
 4. Predice y reescribe app/modelo/riesgo_actual.npz.
+5. Antes de pisar el pronóstico anterior, lo compara con los focos que
+   efectivamente hubo ese mes y agrega una fila a app/estado/monitoreo.csv
+   (ver app/monitoreo.py).
 
 Requiere FIRMS_MAP_KEY. La descarga necesita internet (no corre en un entorno
 sin salida a la red).
@@ -181,6 +184,33 @@ def pronosticar(focos_nuevos: np.ndarray, clima_nuevo: np.ndarray | None,
           f"sobre el umbral: {int((prob >= umbral).sum()):,}")
 
 
+def seguimiento(focos: np.ndarray | None, meses: list[str]) -> None:
+    """Evalúa el pronóstico vigente con los focos observados de ese mes.
+
+    El pronóstico guardado es del mes anterior al actual; sus focos acaban de
+    descargarse. Si ese mes ya estaba en la historia (test), no se hace nada.
+    """
+    import monitoreo
+    previo = np.load(AQUI / "modelo" / "riesgo_actual.npz")
+    mes = str(previo["mes"])
+    if focos is None or mes not in meses:
+        print(f"Seguimiento: el pronóstico de {mes} no tiene focos nuevos para evaluar")
+        return
+    etiqueta = previo["etiqueta"].astype(bool)
+    f, c = np.nonzero(etiqueta)
+    hubo = focos[meses.index(mes)][f, c] > 0
+    clim = P.climatologia(P.cargar_cubo(HIST, con_clima=False))
+    fila = {"mes": mes, "origen": "produccion",
+            "satelite": monitoreo.satelite(mes),
+            **monitoreo.evaluar_mes(previo["prob"][f, c], hubo,
+                                    float(previo["umbral"]),
+                                    clim[int(mes[5:]) - 1][f, c])}
+    monitoreo.agregar([fila])
+    print(f"Seguimiento {mes}: PR-AUC {fila['pr_auc']:.3f} (climatología "
+          f"{fila['pr_auc_clim']:.3f}), recall {fila['recall']:.2f}, "
+          f"{fila['positivos']} celdas con foco")
+
+
 def main() -> None:
     """Pronóstico del mes en curso."""
     hoy = date.today()
@@ -195,6 +225,10 @@ def main() -> None:
              if meses else None)
     con_clima = "_clima" in corrida or "_anom" in corrida
     clima = clima_power(meses) if (con_clima and meses) else None
+    try:
+        seguimiento(focos, meses)
+    except Exception as e:  # el seguimiento nunca frena el pronóstico
+        print(f"Seguimiento: no se pudo evaluar ({e})")
     pronosticar(focos, clima, meses, f"{hoy:%Y-%m}", corrida)
 
 

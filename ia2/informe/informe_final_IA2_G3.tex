@@ -87,6 +87,7 @@
     {\large Rosario, diciembre de 2026\par}
 \end{titlepage}
 
+\enlargethispage{3\baselineskip}
 \tableofcontents
 \newpage
 
@@ -277,6 +278,8 @@ Las redes son chicas a propósito: hay unos 7.200 positivos de entrenamiento, y 
 
 La corrección viene de que, al descartar negativos, las chances que aprende la red quedan multiplicadas por $1/q$. Deshacerla es lo que permite que el Brier de las redes sea mejor que el de la climatología.
 
+\textbf{Hiperparámetros.} No hicimos una búsqueda sistemática (por ejemplo, con KerasTuner). Con unos 7.200 positivos de entrenamiento y la validación llegando a su máximo en 7 a 10 épocas, una búsqueda amplia terminaría ajustando el ruido de la validación. Preferimos fijar una configuración razonable, igual para todas las variantes, para que la comparación entre arquitecturas sea justa, y medir la variación con tres semillas.
+
 % ======================================================
 \section{Resultados}
 % ======================================================
@@ -456,6 +459,43 @@ Para medir si el modelo funciona en lugares que no vio, dividimos la Patagonia e
 
 La CNN le gana a la climatología en 5 de 5 particiones y al XGBoost en 4 de 5; la CNN + LSTM le gana al XGBoost en 3 de 5. La variación entre particiones es grande porque depende de cuánto noreste agrícola cae en cada grupo.
 
+\subsection{¿Qué mira la red?}
+
+Para ver qué usa la CNN, le borramos partes de la entrada y medimos cuánto baja la PR-AUC en el test (el modelo de la aplicación, sin reentrenar). Los focos borrados se reemplazan por ``sin focos'' y la climatología por su promedio. La \textit{vecindad} es el recuadro de $15\times15$ menos la celda central.
+
+\begin{table}[H]
+    \centering
+    \caption{PR-AUC de test de la CNN de la aplicación al borrar partes de la entrada.}
+    \begin{tabular}{lcc}
+        \toprule
+        Entrada & PR-AUC & Cambio \\
+        \midrule
+        Completa & 0,162 & --- \\
+        Sin focos vecinos & 0,157 & $-$0,006 \\
+        Sin climatología vecina & 0,156 & $-$0,007 \\
+        Sin ninguna vecindad & 0,145 & $-$0,018 \\
+        Sin foco de la celda & 0,139 & $-$0,024 \\
+        Sin climatología de la celda & 0,117 & $-$0,046 \\
+        Sin ningún foco & 0,129 & $-$0,034 \\
+        Sin climatología & 0,086 & $-$0,077 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{La historia del lugar es la señal principal.} Sin el canal de climatología la PR-AUC cae a 0,086, por debajo de la climatología sola (0,098). Pero la red la usa mejor que la referencia: con la climatología del recuadro y ningún foco llega a 0,129.
+    \item \textbf{El fuego del último mes ajusta.} Borrar el foco de la propia celda baja la PR-AUC a 0,139.
+    \item \textbf{La vecindad suma poco, pero suma.} Borrar los focos vecinos o la climatología vecina por separado cambia poco (0,157 y 0,156); borrando las dos queda en 0,145. Esa diferencia, de unas dos centésimas, es del orden de lo que la CNN le saca a la LSTM, que solo ve la celda y el promedio del recuadro: es lo que aporta la convolución.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \figura{oclusion.png}{0.82\textwidth}
+    \caption{Oclusión en el pronóstico de diciembre de 2026, para la zona de más riesgo de cada región: focos del último mes, climatología y cuánto baja el riesgo al borrar el foco de cada celda del recuadro.}
+\end{figure}
+
+Los mapas muestran lo mismo en casos concretos. En el noreste agrícola (riesgo de 52\,\%) borrar cualquiera de los focos cercanos cambia el riesgo menos de 1 punto porcentual: lo sostiene la historia de quemas de la zona. En la cordillera (40\,\%) y en la estepa santacruceña (18\,\%) el único foco del recuadro está en la propia celda, y borrarlo baja el riesgo 4,0 y 8,9 puntos. Es un análisis de una sola semilla y de perturbaciones simples: indica qué usa la red, no prueba causalidad.
+
 \subsection{Calibración}
 
 \begin{figure}[H]
@@ -473,10 +513,24 @@ Entre las celdas de mayor riesgo, las probabilidades de las redes siguen de cerc
 \subsection{Del notebook al servicio}
 
 \begin{itemize}
-    \item \textbf{Código.} Scripts numerados (\texttt{01} a \texttt{06}) con funciones compartidas en \texttt{patagonia.py}, y un notebook de Colab que los corre en orden y explica cada paso.
+    \item \textbf{Código.} Scripts numerados (\texttt{01} a \texttt{07}) con funciones compartidas en \texttt{patagonia.py}, y un notebook de Colab que los corre en orden y explica cada paso.
     \item \textbf{Exportación.} \texttt{06\_exportar\_app.py} verifica que el modelo guardado reproduce las predicciones de test (diferencia máxima nula), lo convierte a TensorFlow Lite (117~KB, diferencia con Keras $4{,}5\times10^{-8}$) y genera el mapa de riesgo del mes siguiente al último dato. Se exporta la CNN sin clima, la arquitectura con mejor PR-AUC media en validación, con la semilla de mejor validación (nunca se eligió mirando test). Para las variantes con LSTM, \texttt{06\_exportar\_app.py} la exporta "desenrollada" (los 6 pasos explícitos, con los mismos pesos), porque así no depende de operaciones especiales de TensorFlow.
-    \item \textbf{Tests} (\texttt{pytest}): particiones sin meses compartidos, entrada que no ve el mes a predecir, etiquetas solo en Argentina sin flaring, climatología independiente del test, bloques espaciales equilibrados, métricas de azar y clasificación de alertas.
+    \item \textbf{Tests} (\texttt{pytest}): particiones sin meses compartidos, entrada que no ve el mes a predecir, etiquetas solo en Argentina sin flaring, climatología independiente del test, bloques espaciales equilibrados, métricas de azar, clasificación de alertas, explicación de cada zona y seguimiento mensual. Corren automáticamente en GitHub Actions con cada cambio en el código (\texttt{ia2-tests.yml}).
+    \item \textbf{Versiones fijadas.} El entrenamiento y la actualización mensual usan las mismas versiones de TensorFlow, NumPy, pandas y scikit-learn (\texttt{requirements.txt}), para que el modelo en producción calcule exactamente lo mismo que el evaluado.
+    \item \textbf{Ficha del modelo} (\texttt{MODEL\_CARD.md}): uso previsto y no previsto, datos, métricas, límites y versión, en una página.
 \end{itemize}
+
+\subsection{Seguimiento mensual}\label{sec:seguimiento}
+
+El día 3 de cada mes, antes de pronosticar, \texttt{app/actualizar\_riesgo.py} compara el pronóstico del mes anterior con los focos que efectivamente hubo y agrega una fila a \texttt{app/estado/}\allowbreak\texttt{monitoreo.csv}: PR-AUC de la red y de la climatología, recall y precisión con el umbral, y el satélite de origen. La serie arranca con los 35 meses de test, evaluados con el mismo modelo de la aplicación, para tener con qué comparar; la aplicación la muestra en la página \textit{Seguimiento}.
+
+\begin{figure}[H]
+    \centering
+    \figura{seguimiento.png}{0.9\textwidth}
+    \caption{PR-AUC de cada mes pronosticado, de la CNN y de la climatología. La línea punteada marca el primer mes con focos de NOAA-20.}
+\end{figure}
+
+La red le gana a la climatología en 35 de los 35 meses, con una PR-AUC mediana de 0,156 contra 0,096. El primer mes con focos de NOAA-20 (noviembre de 2026) dio 0,162, dentro del rango habitual; harán falta varios meses más para afirmar que el cambio de satélite no afectó al modelo.
 
 \subsection{Pronóstico vigente: diciembre de 2026}
 
@@ -509,7 +563,7 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
 \begin{itemize}
     \item \textbf{Las etiquetas son detecciones, no incendios.} Incluyen quemas agrícolas (el noreste) y se pierden focos bajo nubes o humo. El modelo pronostica "detecciones de FIRMS", que se parecen a "incendios" pero no son lo mismo.
     \item \textbf{Diez años de entrenamiento.} Pocos para aprender cómo un año anómalo cambia el fuego.
-    \item \textbf{Cambio de satélite.} El modelo aprendió con S-NPP; desde noviembre de 2026 los datos de entrada vienen de NOAA-20. Es el mismo instrumento, pero el horario de paso cambia unos 50 minutos y puede detectar algo distinto: hay que vigilar el rendimiento en los próximos meses.
+    \item \textbf{Cambio de satélite.} El modelo aprendió con S-NPP; desde noviembre de 2026 los datos de entrada vienen de NOAA-20. Es el mismo instrumento, pero el horario de paso cambia unos 50 minutos y puede detectar algo distinto. Por eso el rendimiento se mide todos los meses (sección~\ref{sec:seguimiento}); con un solo mes de NOAA-20 todavía no se puede descartar un cambio.
     \item \textbf{Clima grueso.} MERRA-2 a $0{,}5^\circ$ interpolado no captura los valles cordilleranos.
     \item \textbf{Variación entre semillas.} La PR-AUC de una misma configuración varía entre semillas; por eso reportamos media, desvío y el ensamble, y no conclusiones basadas en diferencias menores a ese desvío.
     \item \textbf{Bloques espaciales.} Las celdas del borde de un bloque de test tienen vecinos de entrenamiento dentro de su recuadro de entrada (contexto observado, no etiquetas).
@@ -523,7 +577,7 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
 \begin{enumerate}
     \item \textbf{Se puede anticipar el fuego un mes antes, con límites.} La CNN alcanza una PR-AUC de 0,154 en casi tres años que no vio (enero de 2024 a noviembre de 2026), unas 29 veces el azar y 1,6 veces la climatología. En la práctica detecta 7 de cada 10 focos del mes siguiente marcando una de cada 11 celdas.
     \item \textbf{Las redes empatan con el XGBoost.} El intervalo de confianza de la diferencia incluye el cero ([$-$0,008; +0,019]), y lo mismo pasa en cada región. A favor de la CNN quedan indicios, no pruebas: ordena mejor el 5\,\% de mayor riesgo, le gana al XGBoost en 4 de 5 bloques espaciales que no vio y sus probabilidades salen calibradas sin un paso extra. Ambos le ganan con certeza a la climatología.
-    \item \textbf{La información está en dónde hubo fuego, no en la secuencia.} La CNN del último mes rinde más que la CNN + LSTM: la convolución (la vecindad) aporta y la recurrencia no. Lo reportamos tal cual, aunque la LSTM era la arquitectura propuesta.
+    \item \textbf{La información está en el lugar y en el último mes, no en la secuencia.} La CNN del último mes rinde más que la CNN + LSTM: la recurrencia no aporta. Lo reportamos tal cual, aunque la LSTM era la arquitectura propuesta. Al borrarle partes de la entrada, lo que más usa la red es la historia de fuego del lugar, después el foco del último mes en la celda y, con menos peso, lo que pasa en la vecindad, que es lo que agrega la convolución.
     \item \textbf{El clima no mejora el pronóstico de un año nuevo}, en las cuatro familias de modelos y como valor crudo o como anomalía, incluso con diez años de entrenamiento.
     \item \textbf{La forma de medir decide la conclusión.} Partición temporal con casi tres años de test, estadísticas calculadas solo en entrenamiento, métricas para eventos raros, varias semillas y análisis por región: con un solo año o una sola semilla, varias de estas conclusiones se habrían invertido. De hecho, con test 2022--2023 la CNN + LSTM parecía la mejor; al extender el test a 2026 dejó de serlo.
 \end{enumerate}
@@ -538,6 +592,10 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
     \item Clima resumido por estación en lugar de mes a mes, para ver si el problema es el exceso de variables o la falta de años.
     \item Pronóstico estacional (2--3 meses adelante), que es el horizonte útil para planificar brigadas.
     \item \texttt{ConvLSTM2D}, que procesa espacio y tiempo a la vez en lugar de en dos etapas.
+    \item Búsqueda de hiperparámetros con KerasTuner sobre la CNN (filtros, dropout, tasa de aprendizaje), validando por años, cuando haya más años para validar.
+    \item Servir el ensamble de las tres semillas en lugar de una sola: es más estable entre corridas y su elección no depende de mirar el test.
+    \item Empaquetar la app y la actualización mensual en una imagen de Docker, para no depender de Streamlit Cloud ni de GitHub Actions.
+    \item Guardar el estado del bot y del seguimiento en una rama aparte, para no mezclar sus commits automáticos con los del código.
     \item Datos del terreno: integrar sensores como los de FireNova \ref{ref:firenova} o estaciones de INTA y SMN para confirmar en el lugar lo que el modelo marca como riesgo alto, y usar focos confirmados como etiquetas más limpias que las detecciones satelitales.
 \end{itemize}
 

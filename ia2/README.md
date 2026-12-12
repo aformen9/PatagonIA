@@ -8,6 +8,8 @@ Grupo 3 · Juan Cruz Chocobares, Agustín Formenti y Victoria Ortiz · UCA Rosar
 | 📄 Informe | [`informe/informe_final_IA2_G3.pdf`](informe/informe_final_IA2_G3.pdf) |
 | 📓 Notebook (ejecutado) | [`PatagonIA_IA2_final.ipynb`](PatagonIA_IA2_final.ipynb) · [abrir en Colab](https://colab.research.google.com/github/aformen9/PatagonIA/blob/main/ia2/PatagonIA_IA2_final.ipynb) |
 | 🔥 App | [patagon-ia.streamlit.app](https://patagon-ia.streamlit.app/) |
+| 🧾 Ficha del modelo | [`MODEL_CARD.md`](MODEL_CARD.md) |
+| ✅ Tests | ![tests](https://github.com/aformen9/PatagonIA/actions/workflows/ia2-tests.yml/badge.svg) |
 
 Continuación de PatagonIA (IA 1). Pregunta: a partir de los últimos 6 meses de
 focos (y clima) alrededor de una zona, ¿qué probabilidad hay de que haya al
@@ -35,7 +37,8 @@ con los workflows de la raíz:
 | Workflow | Qué hace | Cuándo |
 |---|---|---|
 | `.github/workflows/ia2-alertas.yml` | Busca focos nuevos en FIRMS y manda alarmas por Telegram | Cada hora, y un resumen diario |
-| `.github/workflows/ia2-riesgo-mensual.yml` | Baja los focos del mes, pronostica el mes en curso y actualiza el mapa | El día 3 de cada mes |
+| `.github/workflows/ia2-riesgo-mensual.yml` | Compara el pronóstico anterior con lo observado (seguimiento), baja los focos del mes, pronostica el mes en curso y actualiza el mapa | El día 3 de cada mes |
+| `.github/workflows/ia2-tests.yml` | Corre los tests | Con cada cambio en `ia2/` |
 
 ## Cómo correrlo
 
@@ -56,6 +59,8 @@ python 04b_espacial.py
 python 05_resultados.py
 python 05b_incertidumbre.py
 python 06_exportar_app.py cnn_solo_fuego_s42   # la CNN elegida en validación
+python 07_oclusion.py                # qué mira la red
+python app/monitoreo.py              # seguimiento: arranca la serie con los meses de test
 python informe/completar.py          # vuelca los números de salida/ en el informe
 pytest -q tests
 ```
@@ -77,8 +82,9 @@ pytest -q tests
 | `05_resultados.py` | Tablas y figuras |
 | `05b_incertidumbre.py` | IC por *bootstrap* de meses, Brier skill score, XGBoost recalibrado y recall en el top-k % |
 | `06_exportar_app.py` | Verifica el modelo guardado, lo convierte a TFLite y genera el mapa de riesgo |
-| `app/` | App Streamlit, alertas por Telegram, actualización mensual, "por qué" de cada zona |
-| `tests/` | Tests de particiones, fuga, alertas y explicación |
+| `07_oclusion.py` | Qué mira la CNN: PR-AUC al borrarle partes de la entrada y mapas de oclusión |
+| `app/` | App Streamlit, alertas por Telegram, actualización mensual, "por qué" de cada zona, seguimiento (`monitoreo.py`) |
+| `tests/` | Tests de particiones, fuga, alertas, explicación y seguimiento (`pip install -r requirements-tests.txt`) |
 | `informe/` | Informe en LaTeX: `plantilla.tex` + `completar.py` → `informe_final_IA2_G3.tex` (ningún número se tipea a mano) |
 
 ## App y alertas

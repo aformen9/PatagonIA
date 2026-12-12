@@ -87,6 +87,7 @@
     {\large Rosario, diciembre de 2026\par}
 \end{titlepage}
 
+\enlargethispage{3\baselineskip}
 \tableofcontents
 \newpage
 
@@ -275,6 +276,8 @@ Las redes son chicas a propósito: hay unos @@N_POS_TRAIN@@ positivos de entrena
 
 La corrección viene de que, al descartar negativos, las chances que aprende la red quedan multiplicadas por $1/q$. Deshacerla es lo que permite que el Brier de las redes sea mejor que el de la climatología.
 
+\textbf{Hiperparámetros.} No hicimos una búsqueda sistemática (por ejemplo, con KerasTuner). Con unos @@N_POS_TRAIN@@ positivos de entrenamiento y la validación llegando a su máximo en 7 a 10 épocas, una búsqueda amplia terminaría ajustando el ruido de la validación. Preferimos fijar una configuración razonable, igual para todas las variantes, para que la comparación entre arquitecturas sea justa, y medir la variación con tres semillas.
+
 % ======================================================
 \section{Resultados}
 % ======================================================
@@ -321,6 +324,10 @@ La corrección viene de que, al descartar negativos, las chances que aprende la 
 
 @@TEXTO_ESPACIAL@@
 
+\subsection{¿Qué mira la red?}
+
+@@TEXTO_OCLUSION@@
+
 \subsection{Calibración}
 
 \begin{figure}[H]
@@ -338,10 +345,16 @@ La corrección viene de que, al descartar negativos, las chances que aprende la 
 \subsection{Del notebook al servicio}
 
 \begin{itemize}
-    \item \textbf{Código.} Scripts numerados (\texttt{01} a \texttt{06}) con funciones compartidas en \texttt{patagonia.py}, y un notebook de Colab que los corre en orden y explica cada paso.
+    \item \textbf{Código.} Scripts numerados (\texttt{01} a \texttt{07}) con funciones compartidas en \texttt{patagonia.py}, y un notebook de Colab que los corre en orden y explica cada paso.
     \item \textbf{Exportación.} \texttt{06\_exportar\_app.py} verifica que el modelo guardado reproduce las predicciones de test (@@DIF_GUARDADO@@), lo convierte a TensorFlow Lite (@@KB_LITE@@~KB, diferencia con Keras @@DIF_LITE@@) y genera el mapa de riesgo del mes siguiente al último dato. Se exporta la CNN sin clima, la arquitectura con mejor PR-AUC media en validación, con la semilla de mejor validación (nunca se eligió mirando test). Para las variantes con LSTM, \texttt{06\_exportar\_app.py} la exporta "desenrollada" (los 6 pasos explícitos, con los mismos pesos), porque así no depende de operaciones especiales de TensorFlow.
-    \item \textbf{Tests} (\texttt{pytest}): particiones sin meses compartidos, entrada que no ve el mes a predecir, etiquetas solo en Argentina sin flaring, climatología independiente del test, bloques espaciales equilibrados, métricas de azar y clasificación de alertas.
+    \item \textbf{Tests} (\texttt{pytest}): particiones sin meses compartidos, entrada que no ve el mes a predecir, etiquetas solo en Argentina sin flaring, climatología independiente del test, bloques espaciales equilibrados, métricas de azar, clasificación de alertas, explicación de cada zona y seguimiento mensual. Corren automáticamente en GitHub Actions con cada cambio en el código (\texttt{ia2-tests.yml}).
+    \item \textbf{Versiones fijadas.} El entrenamiento y la actualización mensual usan las mismas versiones de TensorFlow, NumPy, pandas y scikit-learn (\texttt{requirements.txt}), para que el modelo en producción calcule exactamente lo mismo que el evaluado.
+    \item \textbf{Ficha del modelo} (\texttt{MODEL\_CARD.md}): uso previsto y no previsto, datos, métricas, límites y versión, en una página.
 \end{itemize}
+
+\subsection{Seguimiento mensual}\label{sec:seguimiento}
+
+@@TEXTO_SEGUIMIENTO@@
 
 \subsection{Pronóstico vigente: diciembre de 2026}
 
@@ -374,7 +387,7 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
 \begin{itemize}
     \item \textbf{Las etiquetas son detecciones, no incendios.} Incluyen quemas agrícolas (el noreste) y se pierden focos bajo nubes o humo. El modelo pronostica "detecciones de FIRMS", que se parecen a "incendios" pero no son lo mismo.
     \item \textbf{Diez años de entrenamiento.} Pocos para aprender cómo un año anómalo cambia el fuego.
-    \item \textbf{Cambio de satélite.} El modelo aprendió con S-NPP; desde noviembre de 2026 los datos de entrada vienen de NOAA-20. Es el mismo instrumento, pero el horario de paso cambia unos 50 minutos y puede detectar algo distinto: hay que vigilar el rendimiento en los próximos meses.
+    \item \textbf{Cambio de satélite.} El modelo aprendió con S-NPP; desde noviembre de 2026 los datos de entrada vienen de NOAA-20. Es el mismo instrumento, pero el horario de paso cambia unos 50 minutos y puede detectar algo distinto. Por eso el rendimiento se mide todos los meses (sección~\ref{sec:seguimiento}); con un solo mes de NOAA-20 todavía no se puede descartar un cambio.
     \item \textbf{Clima grueso.} MERRA-2 a $0{,}5^\circ$ interpolado no captura los valles cordilleranos.
     \item \textbf{Variación entre semillas.} La PR-AUC de una misma configuración varía entre semillas; por eso reportamos media, desvío y el ensamble, y no conclusiones basadas en diferencias menores a ese desvío.
     \item \textbf{Bloques espaciales.} Las celdas del borde de un bloque de test tienen vecinos de entrenamiento dentro de su recuadro de entrada (contexto observado, no etiquetas).
@@ -397,6 +410,10 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
     \item Clima resumido por estación en lugar de mes a mes, para ver si el problema es el exceso de variables o la falta de años.
     \item Pronóstico estacional (2--3 meses adelante), que es el horizonte útil para planificar brigadas.
     \item \texttt{ConvLSTM2D}, que procesa espacio y tiempo a la vez en lugar de en dos etapas.
+    \item Búsqueda de hiperparámetros con KerasTuner sobre la CNN (filtros, dropout, tasa de aprendizaje), validando por años, cuando haya más años para validar.
+    \item Servir el ensamble de las tres semillas en lugar de una sola: es más estable entre corridas y su elección no depende de mirar el test.
+    \item Empaquetar la app y la actualización mensual en una imagen de Docker, para no depender de Streamlit Cloud ni de GitHub Actions.
+    \item Guardar el estado del bot y del seguimiento en una rama aparte, para no mezclar sus commits automáticos con los del código.
     \item Datos del terreno: integrar sensores como los de FireNova \ref{ref:firenova} o estaciones de INTA y SMN para confirmar en el lugar lo que el modelo marca como riesgo alto, y usar focos confirmados como etiquetas más limpias que las detecciones satelitales.
 \end{itemize}
 

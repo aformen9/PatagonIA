@@ -72,7 +72,8 @@ SECCIONES = [("inicio", "Inicio"), ("mapa", "Mapa de riesgo"),
              ("mira", "Lo que mira la red"), ("maquina", "Máquina del tiempo"),
              ("alertas", "Alertas"), ("que-hacer", "Qué hacer"),
              ("proyecto", "El proyecto"),
-             ("modelo", "Cómo funciona"), ("limites", "Límites y ficha")]
+             ("modelo", "Cómo funciona"), ("seguimiento", "Seguimiento"),
+             ("limites", "Límites y ficha")]
 NUMERO = {a: f"{k + 1:02d}" for k, (a, _) in enumerate(SECCIONES)}
 ROTULO = dict(SECCIONES)
 
@@ -509,6 +510,27 @@ div[class*="st-key-card_g_"] > div:last-child [data-testid="stMarkdownContainer"
 
 /* 05 serie: barras finas con bandas de período */
 .st-key-card_g_serie {height: clamp(230px, calc(100vh - 21.5rem), 560px) !important;}
+.st-key-card_g_seg {height: clamp(230px, calc(100vh - 21.5rem), 520px) !important;}
+.sg {display: flex; flex-direction: column; height: 100%; gap: .35rem;}
+.sg-ley {display: flex; gap: 1.2rem; font-size: .74rem; color: var(--suave); flex: none;}
+.sg-ley i {display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: .4rem;
+  vertical-align: middle;}
+.sg-area {position: relative; flex: 1 1 0; min-height: 0; border-bottom: 1px solid #2A2E35;}
+.sg-area svg {position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;}
+.sg-area .prod {position: absolute; top: 0; bottom: 0; background: rgba(255,107,44,.07);}
+.sg-area .cambio {position: absolute; top: 0; bottom: 0; border-left: 1px dashed #5C626C;}
+.sg-area .cambio span {position: absolute; top: 0; right: 5px; white-space: nowrap; background: #2A2E35;
+  color: #ECEAE6; font: 500 .62rem 'Geist Mono', monospace; padding: .12rem .4rem; border-radius: 4px;}
+.sg-hit {position: absolute; inset: 0; display: flex;}
+.sg-area .gl {position: absolute; left: 0; right: 0; border-top: 1px solid rgba(255,255,255,.05);}
+.sg-area .gl span {position: absolute; left: 0; top: -1.05rem; font: 400 .6rem 'Geist Mono', monospace;
+  color: var(--tenue);}
+.sg-hit i {flex: 1;} .sg-hit i:hover {background: rgba(255,255,255,.05);}
+.sg-eje {position: relative; height: 1rem; flex: none;}
+.sg-eje span {position: absolute; transform: translateX(-50%); font: 400 .64rem 'Geist Mono', monospace;
+  color: var(--tenue);}
+.pk.sg1 .pk-et i {background: #FF6B2C;} .pk.sg2 .pk-et i {background: #9298A2;}
+.pk.sg3 .pk-et i {background: #FFB35C;}
 .sr {display: flex; flex-direction: column; height: 100%; gap: .35rem;}
 .sr-bandas {position: relative; height: 1.9rem; flex: none;}
 .sr-bandas .bd {position: absolute; top: 0; bottom: 0; padding: .2rem .5rem; box-sizing: border-box;
@@ -2874,6 +2896,81 @@ with st.container(key="pag_modelo"):
                              "validación espacial"), unsafe_allow_html=True)
         st.markdown(espacial_html(), unsafe_allow_html=True)
 
+# ------------------------------------------------------------------ seguimiento
+@st.cache_data
+def seguimiento() -> pd.DataFrame:
+    """Pronóstico contra lo observado, mes a mes (app/estado/monitoreo.csv)."""
+    ruta = AQUI / "estado" / "monitoreo.csv"
+    if not ruta.exists():
+        return pd.DataFrame()
+    return pd.read_csv(ruta, dtype={"mes": str}).dropna(subset=["pr_auc"]).reset_index(drop=True)
+
+
+def seguimiento_html(sg: pd.DataFrame) -> str:
+    """PR-AUC de la red y de la climatología por mes, con el cambio de
+    satélite marcado y los meses de producción sombreados."""
+    n = len(sg)
+    tope = float(max(sg.pr_auc.max(), sg.pr_auc_clim.max())) * 1.12
+    x = lambda k: (k + .5) / n * 100  # noqa: E731
+    y = lambda v: 100 - v / tope * 100  # noqa: E731
+    linea = lambda col: " ".join(f"{x(k):.2f},{y(v):.2f}" for k, v in enumerate(sg[col]))  # noqa: E731
+    svg = (f"<svg viewBox='0 0 100 100' preserveAspectRatio='none'>"
+           f"<polyline points='{linea('pr_auc_clim')}' fill='none' stroke='#5C626C' stroke-width='1.6' "
+           f"vector-effect='non-scaling-stroke'/>"
+           f"<polyline points='{linea('pr_auc')}' fill='none' stroke='#FF6B2C' stroke-width='2.2' "
+           f"vector-effect='non-scaling-stroke' stroke-linejoin='round'/></svg>")
+    extra = "".join(f"<div class='gl' style='top:{y(v):.2f}%'><span>{num(v, 1)}</span></div>"
+                    for v in np.arange(.1, tope, .1))
+    prod = sg.index[sg.origen == "produccion"]
+    if len(prod):
+        extra += f"<div class='prod' style='left:{prod.min() / n * 100:.2f}%;right:0'></div>"
+    cambio = sg.index[sg.satelite == "NOAA-20"]
+    if len(cambio):
+        extra += (f"<div class='cambio' style='left:{cambio.min() / n * 100:.2f}%'>"
+                  f"<span>NOAA-20</span></div>")
+    hit = "".join(
+        f"<i title='{MES_CORTO[int(r.mes[5:]) - 1]} {r.mes[:4]} · red {num(r.pr_auc, 3)} · "
+        f"climatología {num(r.pr_auc_clim, 3)} · detectó {pct(r.recall, 0)} de "
+        f"{num(r.positivos)} zonas con foco · {'prueba' if r.origen == 'test' else 'producción'}'></i>"
+        for r in sg.itertuples())
+    eje = "".join(f"<span style='left:{x(k):.2f}%'>{r.mes[:4]}</span>"
+                  for k, r in enumerate(sg.itertuples()) if r.mes.endswith("-01"))
+    return (f"<div class='sg'><div class='sg-ley'><span><i style='background:#FF6B2C'></i>Red (CNN)</span>"
+            f"<span><i style='background:#5C626C'></i>Climatología de cada zona</span>"
+            f"<span><i style='background:rgba(255,107,44,.25);height:9px'></i>Meses en producción</span></div>"
+            f"<div class='sg-area'>{extra}{svg}<div class='sg-hit'>{hit}</div></div>"
+            f"<div class='sg-eje'>{eje}</div></div>")
+
+
+SG = seguimiento()
+if len(SG):
+    with st.container(key="pag_seguimiento"):
+        seccion("seguimiento", "¿Sigue acertando?",
+                "Cada mes, cuando ya se sabe dónde hubo fuego, el pronóstico se compara con lo que pasó.")
+        with st.container(key="card_g_seg"):
+            st.markdown(cabecera("barras", "PR-AUC de cada mes pronosticado", "pr-auc",
+                                 f"{len(SG)} meses · {SG.mes.iloc[0][:4]}–{SG.mes.iloc[-1][:4]}"),
+                        unsafe_allow_html=True)
+            st.markdown(seguimiento_html(SG), unsafe_allow_html=True)
+        gana = int((SG.pr_auc > SG.pr_auc_clim).sum())
+        n_prod = int((SG.origen == "produccion").sum())
+        ult = SG.iloc[-1]
+        st.markdown(
+            f"<div class='pks'>"
+            f"<div class='pk sg1'><div class='pk-et'><i></i>Meses evaluados</div>"
+            f"<div class='pk-datos'><div><b>{len(SG)}</b><span>en total</span></div>"
+            f"<div><b>{len(SG) - n_prod}</b><span>de prueba</span></div>"
+            f"<div><b>{n_prod}</b><span>en producción</span></div></div></div>"
+            f"<div class='pk sg2'><div class='pk-et'><i></i>Contra la climatología</div>"
+            f"<div class='pk-datos'><div><b>{gana} de {len(SG)}</b><span>meses le gana</span></div>"
+            f"<div><b>{num(SG.pr_auc.median(), 3)}</b><span>PR-AUC mediana red</span></div>"
+            f"<div><b>{num(SG.pr_auc_clim.median(), 3)}</b><span>mediana climatología</span></div></div></div>"
+            f"<div class='pk sg3'><div class='pk-et'><i></i>Último mes · {MES_CORTO[int(ult.mes[5:]) - 1]} {ult.mes[:4]}</div>"
+            f"<div class='pk-datos'><div><b>{num(ult.pr_auc, 3)}</b><span>PR-AUC red</span></div>"
+            f"<div><b>{pct(ult.recall, 0)}</b><span>focos anticipados</span></div>"
+            f"<div><b>{ult.satelite}</b><span>satélite</span></div></div></div></div>",
+            unsafe_allow_html=True)
+
 # ------------------------------------------------------------------ límites
 ICONO.update({
     "ojo": '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
@@ -2903,7 +3000,7 @@ with st.container(key="pag_limites"):
              f"No tiene sensores propios. Proyectos como {t('firenova', 'FireNova')} miden en el "
              f"lugar: se complementan.")])
     ficha = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in [
-        ("Modelo", f"{meta['modelo']} · {num(mm.get('parametros', 0))} parámetros · ensamble de 3 semillas"),
+        ("Modelo", f"{meta['modelo']} · {num(mm.get('parametros', 0))} parámetros · semilla con mejor validación"),
         ("Entrada", "recuadro 15 × 15 · focos del último mes, tierra, climatología + mes"),
         ("Datos", f"{num(len(df))} zonas de 0,1° × {num(len(H['meses']))} meses · NASA FIRMS VIIRS"),
         ("División", "train 2012-21 · val 2022-23 · prueba 2024-26 · validación espacial 5 grupos"),
