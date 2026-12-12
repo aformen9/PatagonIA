@@ -39,6 +39,7 @@ con los workflows de la raíz:
 | `.github/workflows/ia2-alertas.yml` | Busca focos nuevos en FIRMS y manda alarmas por Telegram | Cada hora, y un resumen diario |
 | `.github/workflows/ia2-riesgo-mensual.yml` | Compara el pronóstico anterior con lo observado (seguimiento), baja los focos del mes, pronostica el mes en curso y actualiza el mapa | El día 3 de cada mes |
 | `.github/workflows/ia2-tests.yml` | Corre los tests | Con cada cambio en `ia2/` |
+| `.github/workflows/ia2-docker.yml` | Construye la imagen de Docker y comprueba que la app levanta | Con cada cambio en la app o el Dockerfile |
 
 ## Cómo correrlo
 
@@ -85,7 +86,23 @@ pytest -q tests
 | `07_oclusion.py` | Qué mira la CNN: PR-AUC al borrarle partes de la entrada y mapas de oclusión |
 | `app/` | App Streamlit, alertas por Telegram, actualización mensual, "por qué" de cada zona, seguimiento (`monitoreo.py`) |
 | `tests/` | Tests de particiones, fuga, alertas, explicación y seguimiento (`pip install -r requirements-tests.txt`) |
+| `Dockerfile`, `requirements-app.txt` | Imagen de la app con versiones fijas |
 | `informe/` | Informe en LaTeX: `plantilla.tex` + `completar.py` → `informe_final_IA2_G3.tex` (ningún número se tipea a mano) |
+
+## Docker
+
+La app también corre en un contenedor, sin instalar Python ni dependencias:
+
+```bash
+cd ia2
+docker build -t patagonia-ia2 .
+docker run --rm -p 8501:8501 patagonia-ia2
+# abrir http://localhost:8501
+```
+
+La imagen (`Dockerfile`, `requirements-app.txt`) trae solo la app y los archivos
+que muestra: no incluye TensorFlow ni los datos crudos. El pronóstico se
+recalcula en GitHub Actions; para ver el mapa nuevo hay que reconstruir la imagen.
 
 ## App y alertas
 

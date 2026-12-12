@@ -1,0 +1,31 @@
+# IA 2 · Docker: construye la imagen de la app y comprueba que levanta.
+# Corre cuando cambia la app, el Dockerfile o sus dependencias.
+name: ia2-docker
+
+on:
+  push:
+    paths: ["ia2/app/**", "ia2/Dockerfile", "ia2/.dockerignore",
+            "ia2/requirements-app.txt", ".github/workflows/ia2-docker.yml"]
+  pull_request:
+    paths: ["ia2/app/**", "ia2/Dockerfile", "ia2/.dockerignore",
+            "ia2/requirements-app.txt", ".github/workflows/ia2-docker.yml"]
+  workflow_dispatch: {}
+
+jobs:
+  imagen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen
+        run: docker build -t patagonia-ia2 ia2
+      - name: Levantar el contenedor y esperar a que responda
+        run: |
+          docker run -d --name app -p 8501:8501 patagonia-ia2
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8501/_stcore/health; then echo " · la app responde"; exit 0; fi
+            sleep 2
+          done
+          echo "La app no respondió en 60 s"; docker logs app; exit 1
+      - name: Tamaño de la imagen
+        if: always()
+        run: docker image ls patagonia-ia2
