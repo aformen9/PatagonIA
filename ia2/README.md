@@ -46,7 +46,7 @@ En Colab (recomendado): abrir el notebook y ejecutar todo. Con
 `ENTRENAR = False` usa las redes ya entrenadas de `salida/` y no necesita GPU;
 con `True` reentrena todo (varias horas con GPU T4).
 
-Localmente (Python 3.11 a 3.13):
+Localmente (Python 3.12 o 3.13):
 
 ```bash
 pip install -r requirements.txt

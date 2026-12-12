@@ -1,5 +1,5 @@
-# Pipeline completo (entrenar y evaluar). Requiere Python 3.11 a 3.13:
-# TensorFlow todavia no soporta 3.14.
+# Pipeline completo (entrenar y evaluar). Requiere Python 3.12 o 3.13 (numpy 2.5 y scipy 1.18 ya no
+# soportan 3.11; TensorFlow todavía no soporta 3.14).
 # Solo la app: pip install -r app/requirements.txt
 tensorflow==2.21.0
 xgboost==3.4.1

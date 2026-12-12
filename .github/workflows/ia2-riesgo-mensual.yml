@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       # Mismas versiones con las que se entrenó y exportó el modelo (ia2/requirements.txt).
       - run: pip install numpy==2.5.3 pandas==3.0.5 scipy==1.18.1 scikit-learn==1.9.1 tensorflow-cpu==2.21.0 requests
       - name: Pronosticar el mes en curso
