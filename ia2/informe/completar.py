@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 R = Path(__file__).resolve().parents[1]
 S = R / "salida"
@@ -28,6 +29,8 @@ def media(nombre: str) -> tuple[float, float]:
     return float(np.mean(v)), float(np.std(v))
 
 
+MESES_TXT = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+             "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 azar = t["Climatología"]["tasa_pos"]
 cl_m, cl_s = media("CNN + LSTM sin clima")
 cn_m, cn_s = media("CNN sin clima")
@@ -190,6 +193,55 @@ Los intervalos de cada modelo son anchos (los meses de temporada alta pesan much
 
 Donde más se separan los modelos es en el 5\,\% de mayor riesgo, que es el rango útil si una brigada solo puede vigilar unas pocas zonas: ahí la CNN ordena mejor que el XGBoost y que la climatología."""
 
+# ---------- qué mira la red (07_oclusion.py)
+ocl = json.loads((S / "oclusion.json").read_text())
+ab = ocl["ablacion"]
+filas_ab = [f"{k[0].upper() + k[1:]} & {c(v)} & "
+            + ("---" if k == "completa" else c(v - ab['completa']).replace("-", "$-$"))
+            + r" \\" for k, v in ab.items()]
+z = {d["zona"].split(" (")[0]: d for d in ocl["zonas"]}
+texto_ocl = r"""Para ver qué usa la CNN, le borramos partes de la entrada y medimos cuánto baja la PR-AUC en el test (el modelo de la aplicación, sin reentrenar). Los focos borrados se reemplazan por ``sin focos'' y la climatología por su promedio. La \textit{vecindad} es el recuadro de $15\times15$ menos la celda central.
+
+\begin{table}[H]
+    \centering
+    \caption{PR-AUC de test de la CNN de la aplicación al borrar partes de la entrada.}
+    \begin{tabular}{lcc}
+        \toprule
+        Entrada & PR-AUC & Cambio \\
+        \midrule
+""" + "\n".join("        " + f for f in filas_ab) + rf"""
+        \bottomrule
+    \end{{tabular}}
+\end{{table}}
+
+\begin{{itemize}}
+    \item \textbf{{La historia del lugar es la señal principal.}} Sin el canal de climatología la PR-AUC cae a {c(ab['sin climatología'])}, por debajo de la climatología sola ({c(t['Climatología']['pr_auc'])}). Pero la red la usa mejor que la referencia: con la climatología del recuadro y ningún foco llega a {c(ab['sin ningún foco'])}.
+    \item \textbf{{El fuego del último mes ajusta.}} Borrar el foco de la propia celda baja la PR-AUC a {c(ab['sin foco de la celda'])}.
+    \item \textbf{{La vecindad suma poco, pero suma.}} Borrar los focos vecinos o la climatología vecina por separado cambia poco ({c(ab['sin focos vecinos'])} y {c(ab['sin climatología vecina'])}); borrando las dos queda en {c(ab['sin ninguna vecindad'])}. Esa diferencia, de unas dos centésimas, es del orden de lo que la CNN le saca a la LSTM, que solo ve la celda y el promedio del recuadro: es lo que aporta la convolución.
+\end{{itemize}}
+
+\begin{{figure}}[H]
+    \centering
+    \figura{{oclusion.png}}{{0.82\textwidth}}
+    \caption{{Oclusión en el pronóstico de diciembre de 2026, para la zona de más riesgo de cada región: focos del último mes, climatología y cuánto baja el riesgo al borrar el foco de cada celda del recuadro.}}
+\end{{figure}}
+
+Los mapas muestran lo mismo en casos concretos. En el noreste agrícola (riesgo de {pct(z['Noreste agrícola']['riesgo'])}) borrar cualquiera de los focos cercanos cambia el riesgo menos de {c(z['Noreste agrícola']['caida_max_pp'] + 0.5, 0)} punto porcentual: lo sostiene la historia de quemas de la zona. En la cordillera ({pct(z['Cordillera']['riesgo'])}) y en la estepa santacruceña ({pct(z['Estepa santacruceña']['riesgo'])}) el único foco del recuadro está en la propia celda, y borrarlo baja el riesgo {c(z['Cordillera']['caida_max_pp'], 1)} y {c(z['Estepa santacruceña']['caida_max_pp'], 1)} puntos. Es un análisis de una sola semilla y de perturbaciones simples: indica qué usa la red, no prueba causalidad."""
+
+# ---------- seguimiento mensual (app/monitoreo.py)
+mon = pd.read_csv(R / "app" / "estado" / "monitoreo.csv", dtype={"mes": str}).dropna(subset=["pr_auc"])
+gana_mes = int((mon.pr_auc > mon.pr_auc_clim).sum())
+ult = mon.iloc[-1]
+texto_seg = rf"""El día 3 de cada mes, antes de pronosticar, \texttt{{app/actualizar\_riesgo.py}} compara el pronóstico del mes anterior con los focos que efectivamente hubo y agrega una fila a \texttt{{app/estado/}}\allowbreak\texttt{{monitoreo.csv}}: PR-AUC de la red y de la climatología, recall y precisión con el umbral, y el satélite de origen. La serie arranca con los {len(mon)} meses de test, evaluados con el mismo modelo de la aplicación, para tener con qué comparar; la aplicación la muestra en la página \textit{{Seguimiento}}.
+
+\begin{{figure}}[H]
+    \centering
+    \figura{{seguimiento.png}}{{0.9\textwidth}}
+    \caption{{PR-AUC de cada mes pronosticado, de la CNN y de la climatología. La línea punteada marca el primer mes con focos de NOAA-20.}}
+\end{{figure}}
+
+La red le gana a la climatología en {gana_mes} de los {len(mon)} meses, con una PR-AUC mediana de {c(mon.pr_auc.median())} contra {c(mon.pr_auc_clim.median())}. El primer mes con focos de NOAA-20 ({MESES_TXT[int(ult.mes[5:]) - 1]} de {ult.mes[:4]}) dio {c(ult.pr_auc)}, dentro del rango habitual; harán falta varios meses más para afirmar que el cambio de satélite no afectó al modelo."""
+
 texto_clima = rf"""Agregar clima empeora o deja igual a todos los modelos en años nuevos, incluso con diez años de entrenamiento. El XGBoost pasa de {c(xgb['pr_auc'])} a {c(t['XGBoost clima crudo']['pr_auc'])} con el clima crudo y a {c(t['XGBoost clima anomalía']['pr_auc'])} con anomalías; la CNN, de {c(cn_m)} a {c(media('CNN clima anomalía')[0])}; la CNN + LSTM, de {c(cl_m)} a {c(media('CNN + LSTM clima crudo')[0])} con clima crudo y {c(media('CNN + LSTM clima anomalía')[0])} con anomalías (medias de 3 semillas).
 
 Probamos el clima como \textbf{{anomalía}} (el valor del mes menos el promedio de esa celda en ese mes del año) por si el problema era una "huella" fija de cada lugar: el oeste siempre es más húmedo y la red podría usar el clima para reconocer la zona. No alcanzó. La explicación más consistente es la misma del trabajo de cultivos: con pocos años, el patrón de clima de cada mes identifica ese período y la red aprende "en este mes hubo muchos focos" en lugar de una relación entre sequía y fuego que sirva para un año nuevo. Se ve en el entrenamiento: la PR-AUC de entrenamiento sube rápido mientras la de validación baja. El resultado no dice que el clima no influya en el fuego; dice que con quince años y un clima de $0{{,}}5^\circ$ el modelo no aprende esa relación de forma que generalice."""
@@ -251,7 +303,7 @@ texto_cal = r"""Entre las celdas de mayor riesgo, las probabilidades de las rede
 concl = rf"""\begin{{enumerate}}
     \item \textbf{{Se puede anticipar el fuego un mes antes, con límites.}} La CNN alcanza una PR-AUC de {c(p['pr_auc'])} en casi tres años que no vio (enero de 2024 a noviembre de 2026), unas {p['pr_auc'] / azar:.0f} veces el azar y {c(p['pr_auc'] / t['Climatología']['pr_auc'], 1)} veces la climatología. En la práctica detecta 7 de cada 10 focos del mes siguiente marcando una de cada {100 / pct_marcado:.0f} celdas.
     \item \textbf{{Las redes empatan con el XGBoost.}} El intervalo de confianza de la diferencia incluye el cero ({ic(dif['CNN - XGBoost'])}), y lo mismo pasa en cada región. A favor de la CNN quedan indicios, no pruebas: ordena mejor el 5\,\% de mayor riesgo, le gana al XGBoost en 4 de 5 bloques espaciales que no vio y sus probabilidades salen calibradas sin un paso extra. Ambos le ganan con certeza a la climatología.
-    \item \textbf{{La información está en dónde hubo fuego, no en la secuencia.}} La CNN del último mes rinde más que la CNN + LSTM: la convolución (la vecindad) aporta y la recurrencia no. Lo reportamos tal cual, aunque la LSTM era la arquitectura propuesta.
+    \item \textbf{{La información está en el lugar y en el último mes, no en la secuencia.}} La CNN del último mes rinde más que la CNN + LSTM: la recurrencia no aporta. Lo reportamos tal cual, aunque la LSTM era la arquitectura propuesta. Al borrarle partes de la entrada, lo que más usa la red es la historia de fuego del lugar, después el foco del último mes en la celda y, con menos peso, lo que pasa en la vecindad, que es lo que agrega la convolución.
     \item \textbf{{El clima no mejora el pronóstico de un año nuevo}}, en las cuatro familias de modelos y como valor crudo o como anomalía, incluso con diez años de entrenamiento.
     \item \textbf{{La forma de medir decide la conclusión.}} Partición temporal con casi tres años de test, estadísticas calculadas solo en entrenamiento, métricas para eventos raros, varias semillas y análisis por región: con un solo año o una sola semilla, varias de estas conclusiones se habrían invertido. De hecho, con test 2022--2023 la CNN + LSTM parecía la mejor; al extender el test a 2026 dejó de serlo.
 \end{{enumerate}}"""
@@ -302,7 +354,7 @@ tokens = {
     "KB_LITE": str(app["kb_tflite"]),
     "DIF_LITE": "$" + f"{app['dif_tflite']:.1e}".replace(".", "{,}").replace("e-0", "\\times10^{-").replace("e-", "\\times10^{-") + "}$",
     "TABLA_TEST": tabla, "FIG_BARRAS": barras, "TEXTO_RESULTADOS": texto_res,
-    "TEXTO_CLIMA": texto_clima, "TEXTO_INCERTIDUMBRE": texto_inc, "TABLA_REGIONES": tabla_reg,
+    "TEXTO_CLIMA": texto_clima, "TEXTO_INCERTIDUMBRE": texto_inc, "TEXTO_OCLUSION": texto_ocl, "TEXTO_SEGUIMIENTO": texto_seg, "TABLA_REGIONES": tabla_reg,
     "TEXTO_REGIONES": texto_reg, "TEXTO_ESPACIAL": texto_esp,
     "TEXTO_CALIBRACION": texto_cal, "CONCLUSIONES": concl,
     "TEXTO_PRONOSTICO": texto_pron,
