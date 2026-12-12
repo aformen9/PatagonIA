@@ -85,11 +85,16 @@ IA 2 pasa de describir **dónde** hay actividad a pronosticar **dónde y cuándo
 | CNN + LSTM | secuencia de 6 parches 15 × 15 | 0,145 |
 | **CNN** | **parche 15 × 15 del último mes** | **0,154** |
 
-Redes: ensamble de 3 semillas (42, 7, 2026). Con el umbral elegido en validación (recall 0,70), la CNN anticipa 7 de cada 10 zonas con fuego del test. En **validación espacial** (el mapa se divide en bloques de 2° × 2° repartidos en 5 grupos; se entrena sin un grupo y se mide en él, cinco veces) le gana a la climatología en los 5 grupos y al XGBoost en 4. Agregar clima (NASA POWER) o memoria temporal (LSTM) **no mejoró**: la señal está en el patrón espacial del fuego reciente y en la estacionalidad.
+Redes: ensamble de 3 semillas (42, 7, 2026). Con el umbral elegido en validación (recall 0,70), la CNN anticipa 7 de cada 10 zonas con fuego del test.
 
-**En producción:** la CNN genera el mapa de riesgo del mes (se recalcula solo el día 3 de cada mes con GitHub Actions) y un bot de Telegram cruza cada hora los focos nuevos de FIRMS con ese mapa: 🔴 alarma si el foco cae en zona de riesgo alto, 🟠 aviso si no. La app, el bot y la actualización corren desde este repo: los workflows están en `.github/workflows/ia2-*.yml` y trabajan sobre la carpeta `ia2/`.
+- **Contra la climatología gana con certeza; contra el XGBoost empata.** Con un *bootstrap* de los 35 meses de test, el intervalo del 95 % de la diferencia CNN − climatología es [+0,042; +0,071] y el de CNN − XGBoost, [−0,008; +0,019], que incluye el cero.
+- **Validación espacial:** el mapa se divide en bloques de 2° × 2° repartidos en 5 grupos, se entrena sin un grupo y se mide en él, cinco veces. La CNN le gana a la climatología en los 5 grupos y al XGBoost en 4.
+- **Qué mira la red:** al borrarle partes de la entrada, lo que más usa es la historia de fuego del lugar; después, el foco del último mes en la celda y, con menos peso, la vecindad, que es lo que aporta la convolución.
+- **Lo que no mejoró:** agregar clima (NASA POWER) o memoria temporal (LSTM).
 
-**La app** (`ia2/app/app.py`) se recorre como una presentación de 12 páginas de pantalla completa con un índice lateral: pronóstico del mes, mapa de riesgo, tu localidad, estacionalidad, la serie 2012-2026, provincias, lo que mira la red, máquina del tiempo (pronóstico contra realidad en 2024-2026), alertas en vivo, el hilo de las tres materias, cómo funciona y límites. Las palabras subrayadas con puntos abren una explicación a fondo.
+**En producción:** la CNN genera el mapa de riesgo del mes (se recalcula solo el día 3 de cada mes con GitHub Actions) y un bot de Telegram cruza cada hora los focos nuevos de FIRMS con ese mapa: 🔴 alarma si el foco cae en zona de riesgo alto, 🟠 aviso si no. Antes de cada pronóstico, el anterior se compara con los focos que efectivamente hubo (**seguimiento mensual**): en los 35 meses de test la red le gana a la climatología en todos. Tests automáticos, versiones fijadas, imagen de Docker y ficha del modelo (`ia2/MODEL_CARD.md`). La app, el bot y la actualización corren desde este repo: los workflows están en `.github/workflows/ia2-*.yml` y trabajan sobre la carpeta `ia2/`.
+
+**La app** (`ia2/app/app.py`) se recorre como una presentación de 14 páginas de pantalla completa con un índice lateral: pronóstico del mes, mapa de riesgo, tu localidad (con el porqué del riesgo de cada zona), estacionalidad, la serie 2012-2026, provincias, lo que mira la red, máquina del tiempo (pronóstico contra realidad en 2024-2026), alertas en vivo, qué hacer con el pronóstico, el hilo de las tres materias, cómo funciona, seguimiento mensual y límites. Las palabras subrayadas con puntos abren una explicación a fondo.
 
 ---
 
@@ -118,13 +123,16 @@ PatagonIA/
 │   └── models/                       ← Pipeline serializado (.joblib)
 │
 ├── ia2/                              ← IA y Aprendizaje Automático II (trabajo final)
-│   ├── 01_…06_*.py                   ← pipeline: FIRMS → grilla, clima, baselines, redes, resultados, exportación
+│   ├── 01_…07_*.py                   ← pipeline: FIRMS → grilla, clima, baselines, redes, resultados,
+│   │                                    incertidumbre (05b), exportación y oclusión
 │   ├── patagonia.py                  ← cubo de datos, recortes, splits y métricas
-│   ├── PatagonIA_IA2_final.ipynb     ← notebook para Colab (corre todo)
-│   ├── app/                          ← app Streamlit, bot de alertas y actualización mensual
+│   ├── PatagonIA_IA2_final.ipynb     ← notebook para Colab (corre todo, con salidas)
+│   ├── app/                          ← app Streamlit, bot de alertas, actualización y seguimiento mensual
 │   ├── salida/                       ← modelos entrenados, predicciones y métricas
-│   ├── informe/                      ← informe en LaTeX
-│   └── tests/                        ← pytest
+│   ├── informe/                      ← informe en LaTeX y PDF
+│   ├── tests/                        ← pytest (corren en GitHub Actions)
+│   ├── Dockerfile                    ← imagen de la app
+│   └── MODEL_CARD.md                 ← ficha del modelo
 │
 ├── data/
 │   ├── raw/                          ← datos crudos por fuente (no versionados)
@@ -188,10 +196,11 @@ streamlit run app/app.py
 **IA 2:** abrir `ia2/PatagonIA_IA2_final.ipynb` en Google Colab (con `ENTRENAR = False` usa las redes ya entrenadas y corre en ~10 min), o localmente:
 ```bash
 cd ia2
-pip install -r requirements.txt   # Python 3.11-3.13 (TensorFlow)
+pip install -r requirements.txt   # Python 3.12 o 3.13
 streamlit run app/app.py         # app de pronóstico y alertas
 streamlit run app/demo_focos.py   # misma app con focos simulados
 python -m pytest -q tests
+docker build -t patagonia-ia2 . && docker run --rm -p 8501:8501 patagonia-ia2   # app en Docker
 ```
 Detalle completo en [`ia2/README.md`](ia2/README.md).
 
@@ -254,8 +263,10 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 
 **De IA 2:**
 
-- **Detecciones, no incendios confirmados.** Las etiquetas incluyen quemas agrícolas y se pierden focos bajo nubes o humo.
-- **Cambio de fuente en 2026.** Desde fines de agosto los focos salen de datos en tiempo casi real (S-NPP y, desde noviembre, NOAA-20), que pueden contar menos que el archivo definitivo; hay un hueco del 28 al 31 de agosto.
+- **Detecciones, no incendios confirmados.** Las etiquetas incluyen quemas agrícolas y se pierden focos bajo nubes o humo. No hay un registro público de incendios confirmados con coordenadas desde 2012.
+- **Cambio de fuente en 2026.** Desde fines de agosto los focos salen de datos en tiempo casi real (S-NPP y, desde noviembre, NOAA-20), que pueden contar menos que el archivo definitivo; hay un hueco del 28 al 31 de agosto. El seguimiento mensual mide si el rendimiento cambia.
+- **Batch, no tiempo real.** El pronóstico es mensual; las alertas consultan cada hora, pero el VIIRS pasa pocas veces por día y FIRMS publica dentro de las 3 horas.
+- **Solo la Argentina.** Los focos de Chile entran como contexto, pero esas celdas no se predicen.
 - **Horizonte mensual.** Sirve para priorizar dónde mirar en el mes, no para avisar el riesgo de un día puntual.
 - **Precisión baja en el umbral operativo**, por la rareza del fenómeno: es una herramienta de **apoyo con supervisión humana** y no reemplaza al Servicio Nacional de Manejo del Fuego.
 
@@ -265,7 +276,7 @@ Ocho predictoras ambientales, todas previas al fenómeno:
 
 Python 3.11 · pandas · numpy · scikit-learn · xgboost · matplotlib · seaborn · h3 · streamlit · joblib · KNIME (Minería)
 
-IA 2: TensorFlow / Keras · TensorFlow Lite · pydeck · Altair · GitHub Actions · API de Telegram · Google Colab
+IA 2: Python 3.12 · TensorFlow / Keras · TensorFlow Lite · pydeck · Altair · pytest · GitHub Actions · Docker · API de Telegram · Google Colab
 
 ---
 
