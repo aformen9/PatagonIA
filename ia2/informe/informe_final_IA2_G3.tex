@@ -517,6 +517,7 @@ Entre las celdas de mayor riesgo, las probabilidades de las redes siguen de cerc
     \item \textbf{Exportación.} \texttt{06\_exportar\_app.py} verifica que el modelo guardado reproduce las predicciones de test (diferencia máxima nula), lo convierte a TensorFlow Lite (117~KB, diferencia con Keras $4{,}5\times10^{-8}$) y genera el mapa de riesgo del mes siguiente al último dato. Se exporta la CNN sin clima, la arquitectura con mejor PR-AUC media en validación, con la semilla de mejor validación (nunca se eligió mirando test). Para las variantes con LSTM, \texttt{06\_exportar\_app.py} la exporta "desenrollada" (los 6 pasos explícitos, con los mismos pesos), porque así no depende de operaciones especiales de TensorFlow.
     \item \textbf{Tests} (\texttt{pytest}): particiones sin meses compartidos, entrada que no ve el mes a predecir, etiquetas solo en Argentina sin flaring, climatología independiente del test, bloques espaciales equilibrados, métricas de azar, clasificación de alertas, explicación de cada zona y seguimiento mensual. Corren automáticamente en GitHub Actions con cada cambio en el código (\texttt{ia2-tests.yml}).
     \item \textbf{Versiones fijadas.} El entrenamiento y la actualización mensual usan las mismas versiones de TensorFlow, NumPy, pandas y scikit-learn (\texttt{requirements.txt}), para que el modelo en producción calcule exactamente lo mismo que el evaluado.
+    \item \textbf{Docker.} La app tiene su imagen (\texttt{Dockerfile}): Python 3.12, dependencias con versión fija, el código de \texttt{app/} y los archivos que muestra, sin TensorFlow ni datos crudos. Con \texttt{docker build} y \texttt{docker run} corre igual en cualquier máquina, sin depender de Streamlit Cloud. Un workflow (\texttt{ia2-docker.yml}) construye la imagen y comprueba que la app responde cada vez que cambia.
     \item \textbf{Ficha del modelo} (\texttt{MODEL\_CARD.md}): uso previsto y no previsto, datos, métricas, límites y versión, en una página.
 \end{itemize}
 
@@ -564,6 +565,8 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
     \item \textbf{Las etiquetas son detecciones, no incendios.} Incluyen quemas agrícolas (el noreste) y se pierden focos bajo nubes o humo. El modelo pronostica "detecciones de FIRMS", que se parecen a "incendios" pero no son lo mismo.
     \item \textbf{Diez años de entrenamiento.} Pocos para aprender cómo un año anómalo cambia el fuego.
     \item \textbf{Cambio de satélite.} El modelo aprendió con S-NPP; desde noviembre de 2026 los datos de entrada vienen de NOAA-20. Es el mismo instrumento, pero el horario de paso cambia unos 50 minutos y puede detectar algo distinto. Por eso el rendimiento se mide todos los meses (sección~\ref{sec:seguimiento}); con un solo mes de NOAA-20 todavía no se puede descartar un cambio.
+    \item \textbf{Batch, no tiempo real.} El pronóstico es mensual y se recalcula una vez por mes, que es lo adecuado para la pregunta que responde. Las alertas consultan FIRMS cada hora, pero el límite no es esa frecuencia sino el dato: el VIIRS pasa pocas veces por día y FIRMS publica las detecciones dentro de las 3 horas de la observación. Un aviso en minutos requiere satélites geoestacionarios (ver Trabajo futuro).
+    \item \textbf{Solo la Argentina.} Los focos de Chile entran como contexto de la vecindad, pero esas celdas no se predicen.
     \item \textbf{Clima grueso.} MERRA-2 a $0{,}5^\circ$ interpolado no captura los valles cordilleranos.
     \item \textbf{Variación entre semillas.} La PR-AUC de una misma configuración varía entre semillas; por eso reportamos media, desvío y el ensamble, y no conclusiones basadas en diferencias menores a ese desvío.
     \item \textbf{Bloques espaciales.} Las celdas del borde de un bloque de test tienen vecinos de entrenamiento dentro de su recuadro de entrada (contexto observado, no etiquetas).
@@ -594,8 +597,11 @@ Estas dos últimas partes las tomamos de \textbf{FireNova} \ref{ref:firenova}, u
     \item \texttt{ConvLSTM2D}, que procesa espacio y tiempo a la vez en lugar de en dos etapas.
     \item Búsqueda de hiperparámetros con KerasTuner sobre la CNN (filtros, dropout, tasa de aprendizaje), validando por años, cuando haya más años para validar.
     \item Servir el ensamble de las tres semillas en lugar de una sola: es más estable entre corridas y su elección no depende de mirar el test.
-    \item Empaquetar la app y la actualización mensual en una imagen de Docker, para no depender de Streamlit Cloud ni de GitHub Actions.
+    \item Publicar la imagen de Docker en un registro y desplegarla en un servidor propio, y llevar también la actualización mensual a un contenedor, para no depender de Streamlit Cloud ni de GitHub Actions.
     \item Guardar el estado del bot y del seguimiento en una rama aparte, para no mezclar sus commits automáticos con los del código.
+    \item Etiquetas más cercanas a ``incendio confirmado'': contar un foco solo si dejó área quemada (producto de área quemada de MODIS) o si se repite en más de una pasada. Llega semanas después, así que serviría para entrenar, no para alertar.
+    \item Alertas más rápidas con los satélites geoestacionarios GOES, que FIRMS ya publica para América con imágenes cada 10 minutos: aviso en minutos con GOES y confirmación con VIIRS, que es más preciso. Para eso las alertas tendrían que correr como un servicio continuo y no como tarea programada.
+    \item Extender el modelo a la Patagonia chilena. Requiere ampliar el recuadro al norte de $38^\circ$~S, donde se concentra el fuego de Chile, y separar las quemas agrícolas y forestales que dominan esa zona.
     \item Datos del terreno: integrar sensores como los de FireNova \ref{ref:firenova} o estaciones de INTA y SMN para confirmar en el lugar lo que el modelo marca como riesgo alto, y usar focos confirmados como etiquetas más limpias que las detecciones satelitales.
 \end{itemize}
 

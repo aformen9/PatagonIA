@@ -1,0 +1,14 @@
+# Lo que la app no necesita: datos crudos, modelos de todas las corridas,
+# informe, notebook y cachés. Deja la imagen en unos cientos de MB.
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ipynb_checkpoints
+.streamlit/secrets.toml
+.env
+data/
+informe/
+tests/
+*.ipynb
+salida/*
+!salida/mascara_argentina.npz
