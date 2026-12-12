@@ -7,7 +7,7 @@
 Materia A: *Minería de Datos y Big Data* · Materia B: *IA y Aprendizaje Automático I* · Materia C: *IA y Aprendizaje Automático II*
 
 🔗 **Aplicación desplegada (IA 1):** https://patagonia.streamlit.app/  
-🔥 **Aplicación desplegada (IA 2, pronóstico mensual y alertas):** https://patagonia-ia.streamlit.app/
+🔥 **Aplicación desplegada (IA 2, pronóstico mensual y alertas):** https://patagon-ia.streamlit.app/
 
 ---
 
