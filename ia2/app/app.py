@@ -34,6 +34,7 @@ import streamlit.components.v1 as componentes
 from PIL import Image, ImageFilter
 
 from localidades import LOCALIDADES, mas_cercana
+from explicacion import frase_celda, senales
 from superficie import colorear, degradado_css, posicion, superficie
 
 AQUI = Path(__file__).parent
@@ -69,7 +70,8 @@ SECCIONES = [("inicio", "Inicio"), ("mapa", "Mapa de riesgo"),
              ("tu-zona", "Tu localidad"), ("cuando", "Cuándo se quema"),
              ("serie", "Quince años"), ("provincias", "Provincias"),
              ("mira", "Lo que mira la red"), ("maquina", "Máquina del tiempo"),
-             ("alertas", "Alertas"), ("proyecto", "El proyecto"),
+             ("alertas", "Alertas"), ("que-hacer", "Qué hacer"),
+             ("proyecto", "El proyecto"),
              ("modelo", "Cómo funciona"), ("limites", "Límites y ficha")]
 NUMERO = {a: f"{k + 1:02d}" for k, (a, _) in enumerate(SECCIONES)}
 ROTULO = dict(SECCIONES)
@@ -882,6 +884,18 @@ div.st-key-pag_alertas {gap: 14px !important;}
 .card-num small {font-size: .8rem; margin-left: .5rem;}
 .card-num {font-size: clamp(1.6rem, 4.6vh, 2.4rem);}
 .local-d {font-size: .78rem; color: var(--tenue); margin-top: -.25rem;}
+.local-pq {font-size: .76rem; line-height: 1.45; color: var(--suave); margin-top: .15rem;}
+.local-pq b {font: 500 .62rem 'Geist Mono', monospace; letter-spacing: .08em;
+             text-transform: uppercase; color: #FF6B2C; margin-right: .45rem;}
+.tels {display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px;}
+@media (max-width: 900px) {.tels {grid-template-columns: repeat(2, 1fr);}}
+.tel {background: var(--panel); border: 1px solid var(--linea); border-radius: 14px;
+      padding: .7rem .9rem; display: flex; align-items: baseline; gap: .7rem;}
+.tel b {font: 600 1.45rem 'Geist Mono', monospace; color: var(--tinta);}
+.tel span {font-size: .78rem; color: var(--tenue); line-height: 1.3;}
+.tel.urg {border-color: rgba(255,107,44,.45);}
+.tel.urg b {color: #FF6B2C;}
+.hacer-nivel {font-size: .72rem; color: var(--tenue); margin: -.2rem 0 .7rem;}
 .local-datos {display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem;
   border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); padding: .55rem 0;}
 .local-datos b {display: block; font: 600 1rem var(--mono); color: var(--tinta);}
@@ -1361,6 +1375,18 @@ MAPA_BASE = pdk.map_styles.CARTO_DARK_NO_LABELS
 df, meta = riesgo_actual()
 H = historia()
 PR = prueba()
+
+
+@st.cache_data
+def senales_mes(mes: str) -> dict:
+    """Fuego reciente e historia de cada zona (lo que mira la CNN), en grillas."""
+    return senales(DATOS / "historia.npz", mes)
+
+
+SEN = senales_mes(meta["mes"])
+df["por_que"] = [frase_celda(SEN, a, b) for a, b in zip(df.f, df.c)]
+df["detalle"] = df.detalle + "<br><span style='font-family:Geist,sans-serif'>" \
+    + df.por_que + "</span>"
 alto = df[df.r >= 1]
 focos, estado_focos = focos_24h()
 met = meta["metricas"].get("test", {})
@@ -1633,6 +1659,34 @@ vecinas. Si se mezclaran meses al azar, el modelo vería en entrenamiento meses
 prueba simula el uso real: pronosticar un futuro que nunca vio.</p>
 <p>Además se hizo una <b>validación espacial</b>: se entrenó sin cinco bloques del
 mapa y se midió ahí (página Cómo funciona).</p>"""),
+    "porque": ("¿De dónde sale el «por qué»?", f"""
+<p>La red mira, para cada zona, un recuadro de 15 × 15 zonas (unos 80 km
+alrededor) con los focos del último mes y la historia de ese mes del año. El
+«por qué» resume esas mismas dos entradas en una frase:</p>
+<div class="ft-dato">fuego reciente: zonas con focos a menos de 80 km el mes pasado<br>
+historia: años de 2012 a 2025 con fuego en {meta['mes_texto']}, en la zona o cerca</div>
+<p>Describe <b>los datos que recibe la red</b>, no su funcionamiento interno
+(eso sería un método como SHAP). Cuanto más fuego reciente y más historia, más
+alto suele salir el riesgo: en el mapa de este mes, cada una de las dos
+señales se relaciona con el riesgo pronosticado con una correlación de
+alrededor de 0,5.</p>"""),
+    "firenova": ("PatagonIA y FireNova", """
+<p><b>FireNova</b> es un proyecto de estudiantes de Técnico en Computación del
+Instituto Nuestra Señora de Fátima (CABA), finalista del Zayed Sustainability
+Prize 2027. Pone sensores de bajo costo en el terreno que miden temperatura,
+humedad, gases y viento, y avisa con la <i>regla de los 30</i>: más de 30 °C,
+viento de más de 30 km/h y humedad de menos del 30 %.</p>
+<div class="ft-dato">FireNova: un punto, ahora, con umbrales fijos y datos propios<br>
+PatagonIA: toda la región, el mes que viene, aprendido de 15 años de satélite</div>
+<p>No compiten: FireNova mide lo que pasa en un lugar y PatagonIA pronostica
+dónde mirar. Sus sensores podrían <b>confirmar en el terreno</b> lo que el
+modelo marca como riesgo alto, y sus mediciones servirían como etiquetas más
+limpias que las detecciones satelitales, que pierden focos chicos o bajo
+nubes. Es una línea de trabajo futuro.</p>
+<p>De FireNova tomamos dos ideas: que el riesgo se explique en una frase
+(el <b>por qué</b> de cada zona) y que el mapa termine en una acción
+(<b>¿Qué hago con este pronóstico?</b>). Los umbrales fijos no: 30 °C no
+significa lo mismo en Chubut que en Córdoba.</p>"""),
     "nrt": ("Datos en tiempo casi real", f"""
 <p>NASA FIRMS publica los focos VIIRS en dos versiones. El <b>archivo
 estándar</b> es la versión definitiva, revisada, y llega con unos meses de
@@ -2138,6 +2192,7 @@ def pagina_zona() -> None:
   <div class="local-n"><span class="kn2">{num(float(peor.prob) * 100)}<small>%</small></span>
     {chip(niv, COLOR_NIVEL[niv])}</div>
   <div class="local-d">riesgo de la zona más expuesta · {prov0}</div>
+  <div class="local-pq"><b>{t('porque', 'Por qué')}</b>{peor.por_que}.</div>
   <div class="local-datos">
     <div><b>{num(n_alto)}</b><span>de {num(len(cerca))} zonas en riesgo alto</span></div>
     <div><b>{anios_fuego}/{anios_tot}</b><span>{MESES[meta['mes_num'] - 1]}s con fuego, 2012-25</span></div>
@@ -2634,6 +2689,61 @@ Riesgo pronosticado para la zona en {meta['mes_texto']}: {ej_riesgo}</div>
 </div>
 <div class="bpasos">{pasos}</div>""", unsafe_allow_html=True)
 
+# ------------------------------------------------------------------ qué hacer
+ICONO.update({
+    "casa": '<path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
+    "edificio": '<rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 20v-3h4v3"/>',
+    "escudo": '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+})
+
+
+def acciones(items: list[tuple[str, str]]) -> str:
+    """Lista de acciones con el mismo estilo que los límites."""
+    return "<div class='lims'>" + "".join(
+        f"<div class='lim'><span class='ico'><svg viewBox='0 0 24 24'>"
+        f"{ICONO['llama']}</svg></span><div><b>{a}</b><span>{d}</span></div></div>"
+        for a, d in items) + "</div>"
+
+
+with st.container(key="pag_que_hacer"):
+    seccion("que-hacer", "¿Qué hago con este pronóstico?",
+            "El mapa sirve si termina en una decisión. Qué conviene hacer en las "
+            "zonas en riesgo alto o muy alto, según quién seas.")
+    n_alto, n_muy = len(alto), int((df.r >= 3).sum())
+    nivel_txt = (f"Este {meta['mes_texto']}: {num(n_alto)} zonas en riesgo alto, "
+                 f"{num(n_muy)} de ellas muy alto. Buscá la tuya en el mapa o en "
+                 f"«Tu localidad».")
+    vecinos = acciones([
+        ("No hagas fuego al aire libre", "Ni fogones, ni quema de residuos, pastizales o ramas."),
+        ("Apagá todo del todo", "Brasas y colillas, con agua y revolviendo hasta que no quede calor."),
+        ("Si ves humo, avisá", "Llamá al 100 o al 911 diciendo dónde. No te acerques al fuego."),
+        ("Respetá las prohibiciones", "Parques nacionales y municipios cortan el uso del fuego en temporada."),
+    ])
+    municipios = acciones([
+        ("Suspender quemas autorizadas", "No habilitar quemas en las zonas marcadas mientras dure el mes."),
+        ("Avisar a la población", "Radio y redes, sobre todo los días de más calor, viento y sequedad."),
+        ("Coordinar con la brigada", "Compartir el ranking de zonas a vigilar con el servicio provincial."),
+        ("Revisar accesos y agua", "Caminos para llegar y reservas o cisternas en las zonas de muy alto riesgo."),
+    ])
+    brigadas = acciones([
+        ("Priorizar recorridas", "Torres, patrullas y vuelos sobre las zonas del ranking, de mayor a menor."),
+        ("Pre-posicionar recursos", "Equipos y personal cerca de las zonas en riesgo muy alto."),
+        ("Verificar cada alerta", "Las alarmas de Telegram marcan focos nuevos en zonas que se esperaban."),
+        ("Mantener cortafuegos", "Limpieza de banquinas, picadas y bordes de campo antes del verano."),
+    ])
+    st.markdown(f"""<p class="hacer-nivel">{nivel_txt}</p>
+<div class="fin">
+  <div class="fin-c">{cabecera('casa', 'Vecinos y turistas')}{vecinos}</div>
+  <div class="fin-c">{cabecera('edificio', 'Municipios y Defensa Civil')}{municipios}</div>
+  <div class="fin-c">{cabecera('escudo', 'Brigadas, productores y guardaparques')}{brigadas}</div>
+</div>
+<div class="tels">
+  <div class="tel urg"><b>911</b><span>Emergencias</span></div>
+  <div class="tel"><b>100</b><span>Bomberos</span></div>
+  <div class="tel"><b>103</b><span>Defensa Civil</span></div>
+  <div class="tel"><b>107</b><span>Emergencias médicas</span></div>
+</div>""", unsafe_allow_html=True)
+
 # ------------------------------------------------------------------ proyecto
 def tarjeta_materia(color: str, materia: str, pregunta: str, tecnica: str, n: str,
                     n_et: str, clave: str, pasa: str = "") -> str:
@@ -2788,7 +2898,10 @@ with st.container(key="pag_limites"):
             ("prohibido", "No analiza la franja de flaring",
              f"El Alto Valle y el Valle Medio quedan dentro de la {t('franja', 'franja excluida')}."),
             ("reloj", "Los datos de 2026 son preliminares",
-             f"Desde agosto son {t('nrt', 'de tiempo casi real')} y pueden contar de menos.")])
+             f"Desde agosto son {t('nrt', 'de tiempo casi real')} y pueden contar de menos."),
+            ("pin", "No mide en el terreno",
+             f"No tiene sensores propios. Proyectos como {t('firenova', 'FireNova')} miden en el "
+             f"lugar: se complementan.")])
     ficha = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in [
         ("Modelo", f"{meta['modelo']} · {num(mm.get('parametros', 0))} parámetros · ensamble de 3 semillas"),
         ("Entrada", "recuadro 15 × 15 · focos del último mes, tierra, climatología + mes"),

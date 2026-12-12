@@ -75,8 +75,8 @@ def ubicar(df: pd.DataFrame, riesgo: dict) -> pd.DataFrame:
     return df
 
 
-def mensaje(f: pd.Series, mes_riesgo: str) -> str:
-    """Texto de Telegram para un foco."""
+def mensaje(f: pd.Series, mes_riesgo: str, por_que: str = "") -> str:
+    """Texto de Telegram para un foco (con el porqué del riesgo, si se pasa)."""
     icono = "🔴 ALARMA" if f.nivel == "ALARMA" else "🟠 Aviso"
     mapa = (f"https://www.google.com/maps?q={f.latitude:.4f},"
             f"{f.longitude:.4f}")
@@ -90,7 +90,9 @@ def mensaje(f: pd.Series, mes_riesgo: str) -> str:
             f"🕒 {f.acq_date} {hora[:2]}:{hora[2:]} UTC · confianza "
             f"{conf}\n"
             f"Riesgo pronosticado para la celda en {mes_riesgo}: "
-            f"{riesgo}\n\n{AVISO_LEGAL}")
+            f"{riesgo}\n"
+            + (f"Por qué: {por_que[:1].lower() + por_que[1:]}.\n" if por_que else "")
+            + f"\n{AVISO_LEGAL}")
 
 
 def enviar(texto: str, token: str, chat_id: str) -> None:
@@ -134,8 +136,15 @@ def main(enviar_telegram: bool = True, prueba: bool = False) -> pd.DataFrame:
         # Para no saturar el canal: todas las alarmas y hasta 5 avisos.
         a_enviar = pd.concat([nuevos[nuevos.nivel == "ALARMA"],
                               nuevos[nuevos.nivel == "AVISO"].head(5)])
+        sen = None
+        try:  # el porqué es un extra: si falla, el aviso sale igual
+            from explicacion import frase_celda, senales
+            sen = senales(AQUI / "datos" / "historia.npz", str(riesgo["mes"]))
+        except Exception as e:
+            print(f"Sin explicación: {e}")
         for _, f in a_enviar.iterrows():
-            enviar(mensaje(f, str(riesgo["mes"])), token, chat)
+            pq = frase_celda(sen, int(f.fila), int(f.col)) if sen else ""
+            enviar(mensaje(f, str(riesgo["mes"]), pq), token, chat)
     YA_AVISADOS.parent.mkdir(exist_ok=True)
     YA_AVISADOS.write_text(json.dumps(sorted(avisados | set(nuevos.id))[-5000:]))
     cols = ["acq_date", "acq_time", "latitude", "longitude", "confidence",

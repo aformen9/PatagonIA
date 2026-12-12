@@ -104,3 +104,21 @@ def test_localidad_mas_cercana():
     from localidades import mas_cercana
     nombre, prov, km = mas_cercana(np.array([-42.92]), np.array([-71.31]))
     assert nombre[0] == "Esquel" and prov[0] == "Chubut" and km[0] < 3
+
+
+def test_explicacion_por_que():
+    """El porqué cuenta bien los vecinos del recuadro y arma la frase."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).parents[1] / "app"))
+    from explicacion import _suma_ventana, frase
+    g = np.zeros((20, 20), dtype=bool)
+    g[10, 10] = g[10, 12] = True
+    s = _suma_ventana(g)
+    # ventana de 15 × 15: la fila 3 todavía ve la 10, la fila 2 ya no
+    assert s[10, 11] == 2 and s[3, 10] == 2 and s[2, 10] == 0
+    texto = frase(vecinas=4, propia=False, anios=7, total=14, mes=12,
+                  anios_rec=13)
+    assert texto.startswith("El mes pasado hubo focos en 4 zonas")
+    assert "diciembre hubo fuego acá 7 de 14 años (cerca, 13)" in texto
+    assert frase(-1, False, 0, 14, 1, 0) == ("En enero no hubo fuego en la zona "
+                                             "ni cerca desde 2012")
